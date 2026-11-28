@@ -8,6 +8,7 @@ import type {
 import {
   computeDDayProgress,
   computeDailyTimeline,
+  computeDayAuditBreakdown,
   computePeakHours,
   computeSubjectBreakdown,
 } from '../focusAnalytics';
@@ -202,6 +203,133 @@ describe('focusAnalytics.ts — Subject Donut, 5:00 AM Timeline, Peak Hours & D-
     expect(progress.loggedHours).toBeCloseTo(10, 4);
     expect(progress.remainingHours).toBeCloseTo(30, 4);
     expect(progress.percentage).toBe(25);
+    expect(progress.hasStudyTarget).toBe(true);
     expect(progress.requiredDailyHours).toBeCloseTo(3, 4); // 30h / 10 days = 3h/day
+  });
+
+  it('supports targetStudyHours === 0 date-only milestones without study-hour target or daily pace', () => {
+    const milestone: DDayGoal = {
+      id: 'grad',
+      title: 'Graduation Day',
+      targetDate: '2026-12-01',
+      targetStudyHours: 0,
+    };
+
+    const progress = computeDDayProgress({
+      logicalDate: '2026-11-26',
+      dDayGoal: milestone,
+      sessions: [],
+    });
+
+    expect(progress.daysRemaining).toBe(5);
+    expect(progress.badgeText).toBe('D-5');
+    expect(progress.hasStudyTarget).toBe(false);
+    expect(progress.percentage).toBe(0);
+    expect(progress.requiredDailyHours).toBe(0);
+    expect(progress.isCompleted).toBe(false);
+    expect(progress.isOverdue).toBe(false);
+  });
+
+  it('preserves deleted subject snapshots in breakdown & timeline while isolating Day-Audit activities', () => {
+    const today = '2026-11-26';
+    const studyStart = new Date(2026, 10, 26, 9, 0, 0).getTime();
+    const studyEnd = new Date(2026, 10, 26, 10, 30, 0).getTime();
+    const gymStart = new Date(2026, 10, 26, 18, 0, 0).getTime();
+    const gymEnd = new Date(2026, 10, 26, 19, 0, 0).getTime();
+
+    const sessions: StudySession[] = [
+      {
+        id: 'del-1',
+        subjectId: 'deleted-physics',
+        subjectName: 'Physics',
+        subjectColor: '#10b981',
+        activityType: 'study',
+        startTime: studyStart,
+        endTime: studyEnd,
+        durationSeconds: 5400,
+        logicalDate: today,
+      },
+      {
+        id: 'del-2',
+        subjectId: 'deleted-history',
+        subjectName: 'History',
+        subjectColor: '#8b5cf6',
+        activityType: 'study',
+        startTime: studyEnd,
+        endTime: studyEnd + 1800 * 1000,
+        durationSeconds: 1800,
+        logicalDate: today,
+      },
+      {
+        id: 'audit-gym',
+        subjectId: 'activity:gym',
+        activityType: 'activity',
+        activityCategory: 'gym',
+        activityLabel: 'Gym',
+        activityColor: '#10b981',
+        source: 'manual',
+        startTime: gymStart,
+        endTime: gymEnd,
+        durationSeconds: 3600,
+        logicalDate: today,
+      },
+    ];
+
+    // Subjects array is empty (both deleted), yet snapshots stay separate & preserved
+    const breakdown = computeSubjectBreakdown({
+      logicalDate: today,
+      range: 'today',
+      subjects: [],
+      sessions,
+    });
+    expect(breakdown.totalSeconds).toBe(7200); // Gym excluded!
+    expect(breakdown.slices.map((s) => [s.name, s.color, s.seconds])).toEqual([
+      ['Physics', '#10b981', 5400],
+      ['History', '#8b5cf6', 1800],
+    ]);
+
+    // Timeline includes BOTH study and Day-Audit blocks
+    const timeline = computeDailyTimeline({
+      logicalDate: today,
+      subjects: [],
+      sessions,
+    });
+    expect(timeline.map((b) => [b.subjectName, b.activityType])).toEqual([
+      ['Physics', 'study'],
+      ['History', 'study'],
+      ['Gym', 'activity'],
+    ]);
+
+    // Peak Hours counts Study only (6 PM gym excluded)
+    const peak = computePeakHours({
+      logicalDate: today,
+      range: 'today',
+      sessions,
+    });
+    expect(peak.buckets.find((b) => b.hour === 18)?.seconds).toBe(0);
+
+    // Day-Audit breakdown tracks Study + Gym + untracked remainder of 24h
+    const audit = computeDayAuditBreakdown({
+      logicalDate: today,
+      range: 'today',
+      sessions,
+    });
+    expect(audit.totalStudySeconds).toBe(7200);
+    expect(audit.totalActivitySeconds).toBe(3600);
+    expect(audit.untrackedSeconds).toBe(86400 - 10800);
+    expect(audit.items.map((i) => i.label)).toEqual(['Focused Study', 'Gym']);
+
+    // D-Day study hours strictly exclude non-study Gym
+    const dday = computeDDayProgress({
+      logicalDate: today,
+      dDayGoal: {
+        id: 'g1',
+        title: 'Finals',
+        targetDate: '2026-12-06',
+        targetStudyHours: 10,
+      },
+      sessions,
+    });
+    expect(dday.loggedHours).toBeCloseTo(2, 4); // only 2h study, not 3h
   });
 });

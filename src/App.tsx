@@ -97,7 +97,7 @@ export function App() {
       {/* Strict 3-Tab Navigation: floating segmented pill on desktop, safe-area bottom bar on mobile */}
       <nav
         aria-label="Primary navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/90 px-3 pt-1.5 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] backdrop-blur-md md:static md:mx-auto md:mt-6 md:w-fit md:rounded-2xl md:border md:p-1.5 md:shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:md:mt-2 dark:border-slate-800/90 dark:bg-slate-900/90"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/90 bg-white/90 px-3 pt-1.5 pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] backdrop-blur-md md:static md:z-10 md:mx-auto md:mt-6 md:w-fit md:rounded-2xl md:border md:p-1.5 md:shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:md:mt-2 dark:border-slate-800/90 dark:bg-slate-900/90"
       >
         <div
           role="tablist"

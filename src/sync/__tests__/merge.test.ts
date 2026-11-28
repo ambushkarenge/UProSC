@@ -14,14 +14,14 @@ function createEmptyCollections(): MergeableAppCollections {
   return {
     dailyStudyGoalMinutes: 120,
     soundEnabled: true,
+    lastSelectedSubjectId: null,
     settingsUpdatedAt: 0,
     subjects: [],
     sessions: [],
     tasks: [],
     multiDayPlans: [],
     habits: [],
-    dDayGoal: null,
-    dDayUpdatedAt: 0,
+    dDayGoals: [],
     activeTimer: { ...DEFAULT_ACTIVE_TIMER },
     activeTimerUpdatedAt: 0,
     tombstones: {},
@@ -203,5 +203,100 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
     ]);
     expect(merged.subjects.map((s) => s.id)).toEqual(['chem']);
     expect(merged.tombstones['subject:math']?.deletedAt).toBe(8000);
+  });
+
+  it('syncs multiple D-Day goals per ID (including 0h milestones), legacy dday migration, and lastSelectedSubjectId', () => {
+    const base = createEmptyCollections();
+    base.subjects = [
+      {
+        id: 'subj-1',
+        name: 'Math',
+        color: '#f43f5e',
+        dailyGoalMinutes: 60,
+        archived: false,
+        createdAt: 1000,
+        updatedAt: 1000,
+      },
+    ];
+    base.dDayGoals = [
+      {
+        id: 'goal-1',
+        title: 'Finals',
+        targetDate: '2026-12-10',
+        targetStudyHours: 40,
+        updatedAt: 2000,
+      },
+      {
+        id: 'goal-2',
+        title: 'Graduation',
+        targetDate: '2026-12-20',
+        targetStudyHours: 0,
+        updatedAt: 2500,
+      },
+    ];
+    base.lastSelectedSubjectId = 'subj-1';
+    base.settingsUpdatedAt = 3000;
+    base.dirtyEntities = {
+      [makeEntityKey('dday', 'goal-2')]: {
+        entityType: 'dday',
+        entityId: 'goal-2',
+        updatedAt: 2500,
+      },
+      [makeEntityKey('settings', 'settings')]: {
+        entityType: 'settings',
+        entityId: 'settings',
+        updatedAt: 3000,
+      },
+    };
+
+    const outgoing = buildSyncChangesFromCollections(base);
+    expect(outgoing).toHaveLength(2);
+    const goal2Envelope = outgoing.find((e) => e.entityId === 'goal-2');
+    expect((goal2Envelope?.data as { targetStudyHours?: number })?.targetStudyHours).toBe(0);
+    const settingsEnvelope = outgoing.find((e) => e.entityType === 'settings');
+    expect((settingsEnvelope?.data as { lastSelectedSubjectId?: string })?.lastSelectedSubjectId).toBe('subj-1');
+
+    // Apply remote legacy 'dday' goal + deletion of 'goal-1' + remote settings update
+    const remote: SyncEntityEnvelope[] = [
+      {
+        entityType: 'dday',
+        entityId: 'dday',
+        data: {
+          id: 'dday-primary',
+          title: 'Legacy Milestone',
+          targetDate: '2026-12-05',
+          targetStudyHours: 0,
+          updatedAt: 4000,
+        },
+        updatedAt: 4000,
+        deletedAt: null,
+      },
+      {
+        entityType: 'dday',
+        entityId: 'goal-1',
+        data: null,
+        updatedAt: 4500,
+        deletedAt: 4500,
+      },
+      {
+        entityType: 'settings',
+        entityId: 'settings',
+        data: {
+          id: 'settings',
+          dailyStudyGoalMinutes: 150,
+          soundEnabled: true,
+          lastSelectedSubjectId: 'subj-1',
+          updatedAt: 5000,
+        },
+        updatedAt: 5000,
+        deletedAt: null,
+      },
+    ];
+
+    const merged = applyRemoteEnvelopesToCollections(base, remote);
+    expect(merged.dDayGoals.map((g) => g.id)).toEqual(['goal-2', 'dday-primary']);
+    expect(merged.dDayGoals.find((g) => g.id === 'dday-primary')?.targetStudyHours).toBe(0);
+    expect(merged.tombstones['dday:goal-1']?.deletedAt).toBe(4500);
+    expect(merged.activeTimer.subjectId).toBe('subj-1');
   });
 });

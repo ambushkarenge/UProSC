@@ -1,18 +1,30 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Clock, PieChart, Trash2 } from 'lucide-react';
+import {
+  Activity,
+  BarChart3,
+  Clock,
+  PieChart,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import type { LogicalDate } from '../../types/domain';
 import { formatDurationCompact } from '../../utils/date';
 import {
   computeDailyTimeline,
+  computeDayAuditBreakdown,
   computePeakHours,
   computeSubjectBreakdown,
+  resolveSessionDisplayMeta,
   type AnalyticsRange,
 } from '../../utils/focusAnalytics';
+import { isStudySession } from '../../utils/score';
 
 interface FocusAnalyticsProps {
   logicalDate: LogicalDate;
   nowMs: number;
+  embedded?: boolean;
+  onOpenManualLog?: () => void;
 }
 
 const RANGE_OPTIONS: ReadonlyArray<{ id: AnalyticsRange; label: string }> = [
@@ -39,10 +51,16 @@ function formatLocalTimeHm(timestampMs: number): string {
 }
 
 /**
- * Custom offline SVG focus analytics suite:
- * Subject Breakdown Donut, 5:00 AM -> 5:00 AM Daily Timeline, and 24-Hour Peak Hours chart.
+ * Custom offline SVG Focus & Day-Audit Analytics suite:
+ * 24h Day-Audit Composition, Study Subject Breakdown Donut, 5:00 AM -> 5:00 AM
+ * Combined Timeline, Peak Focus Hours, and Today's Logged Entries.
  */
-export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
+export function FocusAnalytics({
+  logicalDate,
+  nowMs,
+  embedded = false,
+  onOpenManualLog,
+}: FocusAnalyticsProps) {
   const subjects = useAppStore((state) => state.subjects);
   const sessions = useAppStore((state) => state.sessions);
   const activeTimer = useAppStore((state) => state.activeTimer);
@@ -61,6 +79,18 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
         nowMs,
       }),
     [activeTimer, logicalDate, nowMs, range, sessions, subjects],
+  );
+
+  const dayAudit = useMemo(
+    () =>
+      computeDayAuditBreakdown({
+        logicalDate,
+        range,
+        sessions,
+        activeTimer,
+        nowMs,
+      }),
+    [activeTimer, logicalDate, nowMs, range, sessions],
   );
 
   const timelineBlocks = useMemo(
@@ -87,7 +117,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
     [activeTimer, logicalDate, nowMs, range, sessions],
   );
 
-  const todaySessions = useMemo(() => {
+  const todayEntries = useMemo(() => {
     const subjectMap = new Map(subjects.map((s) => [s.id, s]));
     return sessions
       .filter((s) => s.logicalDate === logicalDate)
@@ -95,7 +125,8 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
       .sort((a, b) => b.startTime - a.startTime)
       .map((s) => ({
         session: s,
-        subject: subjectMap.get(s.subjectId),
+        meta: resolveSessionDisplayMeta(s, subjectMap),
+        isStudy: isStudySession(s),
       }));
   }, [logicalDate, sessions, subjects]);
 
@@ -114,63 +145,179 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
     return segment;
   });
 
-  return (
-    <section
-      aria-labelledby="analytics-heading"
-      className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div>
-            <h2
-              id="analytics-heading"
-              className="text-sm font-bold text-slate-900 dark:text-white"
-            >
-              Focus Analytics
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Subject share, 5a–5a timeline &amp; peak hours
-            </p>
-          </div>
-        </div>
+  const containerClass = embedded
+    ? ''
+    : 'rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70';
 
-        <div
-          role="group"
-          aria-label="Analytics range"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
-        >
-          {RANGE_OPTIONS.map((option) => (
+  const hasActivityBlocksOnTimeline = timelineBlocks.some(
+    (b) => b.activityType === 'activity',
+  );
+
+  return (
+    <section aria-labelledby="analytics-heading" className={containerClass}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!embedded ? (
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="analytics-heading"
+                className="text-sm font-bold text-slate-900 dark:text-white"
+              >
+                Focus &amp; Day-Audit Analytics
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Subject share, 5a–5a Day Audit timeline &amp; peak focus hours
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p
+            id="analytics-heading"
+            className="text-xs text-slate-500 dark:text-slate-400"
+          >
+            Study rings &amp; streaks count Focus sessions only; Day Audit tracks your full 24h day.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenManualLog && (
             <button
-              key={option.id}
               type="button"
-              onClick={() => setRange(option.id)}
-              aria-pressed={range === option.id}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                range === option.id
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
+              onClick={onOpenManualLog}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              {option.label}
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Log Block
             </button>
-          ))}
+          )}
+          <div
+            role="group"
+            aria-label="Analytics range"
+            className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
+          >
+            {RANGE_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setRange(option.id)}
+                aria-pressed={range === option.id}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  range === option.id
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* 1. Subject Breakdown Donut */}
-      <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          <PieChart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
-          <span>Subject Breakdown</span>
+      {/* 1. Day-Audit Breakdown (Study vs Non-Study Activities) */}
+      <div
+        data-testid="day-audit-breakdown"
+        className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <Activity className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+            <span>Day Audit Breakdown</span>
+          </div>
+          <span className="tabular-nums text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Study: {formatDurationCompact(dayAudit.totalStudySeconds)}
+            {dayAudit.totalActivitySeconds > 0
+              ? ` · Non-study: ${formatDurationCompact(dayAudit.totalActivitySeconds)}`
+              : ''}
+            {range === 'today' && dayAudit.totalTrackedSeconds > 0
+              ? ` · Untracked: ${formatDurationCompact(dayAudit.untrackedSeconds)}`
+              : ''}
+          </span>
+        </div>
+
+        {dayAudit.totalTrackedSeconds === 0 ? (
+          <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+            No study or Day-Audit entries yet. Log Focus sessions or non-study
+            blocks (Sleep, Gym, Other) to audit your 24-hour day.
+          </p>
+        ) : (
+          <>
+            <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              {dayAudit.items.map((item) => {
+                const denom =
+                  range === 'today'
+                    ? 86_400
+                    : Math.max(1, dayAudit.totalTrackedSeconds);
+                const widthPct = Math.max(
+                  1,
+                  (item.seconds / denom) * 100,
+                );
+                return (
+                  <div
+                    key={item.key}
+                    title={`${item.label}: ${formatDurationCompact(item.seconds)}`}
+                    style={{
+                      width: `${Math.min(100, widthPct)}%`,
+                      backgroundColor: item.color,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+              {dayAudit.items.map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/80"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                      {item.label}
+                    </span>
+                    {item.activityType === 'activity' && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        Audit
+                      </span>
+                    )}
+                  </div>
+                  <span className="tabular-nums shrink-0 font-semibold text-slate-600 dark:text-slate-300">
+                    {formatDurationCompact(item.seconds)} (
+                    {range === 'today'
+                      ? `${item.percentageOfDay}% of 24h`
+                      : `${item.percentageOfTracked}%`}
+                    )
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      {/* 2. Subject Breakdown Donut (Study Only) */}
+      <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <PieChart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
+            <span>Study Subject Breakdown</span>
+          </div>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            Study only
+          </span>
         </div>
 
         {breakdown.totalSeconds === 0 ? (
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            No focus time recorded for this range yet. Start a timer to see your
-            subject distribution.
+            No study time recorded for this range yet. Start a timer or log a
+            study block to see subject distribution.
           </p>
         ) : (
           <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row">
@@ -215,7 +362,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
                   {formatDurationCompact(breakdown.totalSeconds)}
                 </span>
                 <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  total
+                  study
                 </span>
               </div>
             </div>
@@ -245,16 +392,17 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
         )}
       </div>
 
-      {/* 2. Daily Timeline (5:00 AM -> 5:00 AM) */}
+      {/* 3. Daily Day-Audit Timeline (5:00 AM -> 5:00 AM) */}
       <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
             <Clock className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
-            <span>Today&apos;s Timeline (5:00 AM – 5:00 AM)</span>
+            <span>Day-Audit Timeline (5:00 AM – 5:00 AM)</span>
           </div>
           <span className="tabular-nums text-[11px] font-medium text-slate-500 dark:text-slate-400">
             {timelineBlocks.length}{' '}
             {timelineBlocks.length === 1 ? 'block' : 'blocks'}
+            {hasActivityBlocksOnTimeline ? ' · dashed = non-study' : ''}
           </span>
         </div>
 
@@ -262,7 +410,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
           viewBox="0 0 480 48"
           className="mt-3 h-12 w-full overflow-visible"
           role="img"
-          aria-label={`Daily study timeline with ${timelineBlocks.length} blocks`}
+          aria-label={`Daily timeline with ${timelineBlocks.length} blocks`}
         >
           {/* 24h track */}
           <rect
@@ -277,6 +425,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
           {timelineBlocks.map((block) => {
             const x = block.startFraction * 480;
             const width = Math.max(4, block.widthFraction * 480);
+            const isAudit = block.activityType === 'activity';
             return (
               <rect
                 key={block.id}
@@ -286,13 +435,20 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
                 height={18}
                 rx={4}
                 fill={block.color}
-                opacity={block.isLive ? 0.85 : 1}
-                stroke={block.isLive ? '#ffffff' : 'none'}
-                strokeWidth={block.isLive ? 1.2 : 0}
+                opacity={block.isLive ? 0.85 : isAudit ? 0.78 : 1}
+                stroke={
+                  block.isLive
+                    ? '#ffffff'
+                    : isAudit
+                      ? '#0f172a'
+                      : 'none'
+                }
+                strokeWidth={block.isLive ? 1.2 : isAudit ? 0.9 : 0}
+                strokeDasharray={isAudit ? '3 2' : undefined}
                 data-testid={`timeline-block-${block.id}`}
               >
                 <title>
-                  {`${block.subjectName}: ${formatLocalTimeHm(block.startTime)} – ${formatLocalTimeHm(block.endTime)} (${formatDurationCompact(block.durationSeconds)})`}
+                  {`${block.subjectName}${isAudit ? ' [Day Audit]' : ''}: ${formatLocalTimeHm(block.startTime)} – ${formatLocalTimeHm(block.endTime)} (${formatDurationCompact(block.durationSeconds)})`}
                 </title>
               </rect>
             );
@@ -333,7 +489,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
         </svg>
       </div>
 
-      {/* 3. Peak Hours SVG Bar Chart */}
+      {/* 4. Peak Focus Hours SVG Bar Chart (Study Only) */}
       <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -346,7 +502,7 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
             </span>
           ) : (
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              No peak hour yet
+              No peak study hour yet
             </span>
           )}
         </div>
@@ -408,51 +564,57 @@ export function FocusAnalytics({ logicalDate, nowMs }: FocusAnalyticsProps) {
         </svg>
       </div>
 
-      {/* 4. Today's Session Log */}
-      {todaySessions.length > 0 && (
+      {/* 5. Today's Logged Entries (Study + Day Audit) */}
+      {todayEntries.length > 0 && (
         <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
           <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Today&apos;s Logged Sessions ({todaySessions.length})
+            Today&apos;s Logged Entries ({todayEntries.length})
           </h3>
           <ul className="mt-2 space-y-1.5">
-            {todaySessions.slice(0, 6).map(({ session, subject }) => {
-              const name = subject?.name ?? 'General Focus';
-              const color = subject?.color ?? '#64748b';
-              return (
-                <li
-                  key={session.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/80"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
-                      {name}
+            {todayEntries.slice(0, 8).map(({ session, meta, isStudy }) => (
+              <li
+                key={session.id}
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/80"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: meta.color }}
+                  />
+                  <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
+                    {meta.name}
+                  </span>
+                  {!isStudy && (
+                    <span className="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                      Day Audit
                     </span>
-                    <span className="hidden text-slate-400 sm:inline">·</span>
-                    <span className="hidden tabular-nums text-[11px] text-slate-500 sm:inline dark:text-slate-400">
-                      {formatLocalTimeHm(session.startTime)} –{' '}
-                      {formatLocalTimeHm(session.endTime)}
+                  )}
+                  {isStudy && session.source === 'manual' && (
+                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      Manual
                     </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="tabular-nums font-bold text-slate-700 dark:text-slate-200">
-                      {formatDurationCompact(session.durationSeconds)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteStudySession(session.id)}
-                      aria-label={`Delete ${name} session`}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
+                  )}
+                  <span className="hidden text-slate-400 sm:inline">·</span>
+                  <span className="hidden tabular-nums text-[11px] text-slate-500 sm:inline dark:text-slate-400">
+                    {formatLocalTimeHm(session.startTime)} –{' '}
+                    {formatLocalTimeHm(session.endTime)}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                    {formatDurationCompact(session.durationSeconds)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => deleteStudySession(session.id)}
+                    aria-label={`Delete ${meta.name} entry`}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            ))}
           </ul>
         </div>
       )}

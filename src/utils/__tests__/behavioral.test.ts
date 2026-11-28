@@ -99,4 +99,61 @@ describe('behavioral.ts — Focus Streaks & Behavioral Companion', () => {
     expect(insight.todayMinutes).toBe(15);
     expect(insight.message).toContain('45m more today');
   });
+
+  it('excludes non-study Day-Audit activities from streaks and ignores 0h date-only D-Day milestones in pace nudges', () => {
+    const sessions: StudySession[] = [
+      {
+        id: 'sleep-yesterday',
+        subjectId: 'activity:sleep',
+        startTime: 1000,
+        endTime: 28801000,
+        durationSeconds: 28800,
+        logicalDate: '2026-11-25',
+        activityType: 'activity',
+        activityCategory: 'sleep',
+        activityLabel: 'Sleep',
+      },
+      {
+        id: 'gym-today',
+        subjectId: 'activity:gym',
+        startTime: 30000000,
+        endTime: 33600000,
+        durationSeconds: 3600,
+        logicalDate: '2026-11-26',
+        activityType: 'activity',
+        activityCategory: 'gym',
+        activityLabel: 'Gym',
+      },
+    ];
+
+    const lateAfternoon = new Date(2026, 10, 26, 18, 0, 0).getTime();
+    const insight = deriveBehavioralInsight({
+      logicalDate: '2026-11-26',
+      dailyStudyGoalMinutes: 120,
+      sessions,
+      dDayGoals: [
+        {
+          id: 'milestone-only',
+          title: 'Convocation',
+          targetDate: '2026-11-28',
+          targetStudyHours: 0,
+        },
+        {
+          id: 'exam-goal',
+          title: 'Finals',
+          targetDate: '2026-12-06',
+          targetStudyHours: 50,
+        },
+      ],
+      nowMs: lateAfternoon,
+    });
+
+    expect(insight.streak.currentStreakDays).toBe(0);
+    expect(insight.streak.todayLockedIn).toBe(false);
+    expect(insight.todayMinutes).toBe(0);
+    expect(insight.status).toBe('behind_pace');
+    // Picks the 50h study goal, ignoring the 0h Convocation milestone
+    expect(insight.message).toContain('Finals');
+    expect(insight.message).not.toContain('Convocation');
+  });
 });

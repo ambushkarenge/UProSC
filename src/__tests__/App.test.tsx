@@ -36,7 +36,7 @@ describe('UProSC Phase 1 App Shell', () => {
     render(<App />);
 
     expect(
-      screen.getByRole('heading', { name: 'Focus Timer & Study Analytics' }),
+      screen.getByRole('heading', { name: 'Focus Timer' }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));

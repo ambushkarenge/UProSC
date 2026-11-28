@@ -215,4 +215,56 @@ describe('score.ts — 45/35/20 Productivity Score & Zero-Item Ring Rules', () =
       getActiveTimerSecondsForLogicalDate(activeTimer, '2026-11-26', nowMs),
     ).toBe(600); // capped at remaining 10m
   });
+
+  it('strictly excludes non-study Day-Audit activities (Sleep, Gym, Other) from Ring 1 and Productivity Score', () => {
+    const sessions: StudySession[] = [
+      {
+        id: 'study-1',
+        subjectId: 'math',
+        startTime: 1000,
+        endTime: 1801000,
+        durationSeconds: 1800, // 30m study
+        logicalDate: '2026-11-26',
+        activityType: 'study',
+      },
+      {
+        id: 'sleep-1',
+        subjectId: 'activity:sleep',
+        startTime: 2000000,
+        endTime: 30800000,
+        durationSeconds: 28800, // 8h sleep
+        logicalDate: '2026-11-26',
+        activityType: 'activity',
+        activityCategory: 'sleep',
+        activityLabel: 'Sleep',
+        activityColor: '#6366f1',
+      },
+      {
+        id: 'gym-1',
+        subjectId: 'activity:gym',
+        startTime: 32000000,
+        endTime: 35600000,
+        durationSeconds: 3600, // 1h gym
+        logicalDate: '2026-11-26',
+        activityType: 'activity',
+        activityCategory: 'gym',
+        activityLabel: 'Gym',
+        activityColor: '#10b981',
+      },
+    ];
+
+    const result = calculateDailyProductivity({
+      logicalDate: '2026-11-26',
+      dailyStudyGoalMinutes: 60,
+      sessions,
+      tasks: [],
+      habits: [],
+    });
+
+    // Only 30m study out of 60m goal counts => 50% Focus => 23 score (not 100% from 8h sleep!)
+    expect(result.rings.focus.completed).toBe(30);
+    expect(result.rings.focus.percentage).toBe(50);
+    expect(result.rings.focus.displayValue).toBe('30m');
+    expect(result.score).toBe(23);
+  });
 });

@@ -84,10 +84,24 @@ export interface Subject extends SyncableRecord {
 export interface StudySession extends SyncableRecord {
   id: string;
   subjectId: string;
+  subjectName?: string;        // historical snapshot preserved across archive/delete
+  subjectColor?: string;       // historical snapshot preserved across archive/delete
+  activityType?: 'study' | 'activity'; // defaults to 'study'; 'activity' excluded from Study Rings/Goals/Streaks
+  activityCategory?: 'sleep' | 'gym' | 'other';
+  activityLabel?: string;
+  activityColor?: string;
+  source?: 'timer' | 'manual';
   startTime: number; // epoch ms
   endTime: number;   // epoch ms
   durationSeconds: number;
   logicalDate: LogicalDate;
+}
+
+export interface DDayGoal extends SyncableRecord {
+  id: string;
+  title: string;
+  targetDate: LogicalDate;
+  targetStudyHours: number; // 0 = date-only milestone without study-hour target
 }
 
 export interface TodoTask extends SyncableRecord {
@@ -157,7 +171,7 @@ export interface Habit extends SyncableRecord {
   - `[NEW]` `src/features/timer/TimerTab.tsx`, `FullScreenClock.tsx`, `SubjectManager.tsx`, `DDayTracker.tsx`, `BehavioralCompanion.tsx`, `FocusAnalytics.tsx`, `subjectColors.ts`
   - `[MODIFY]` `src/types/domain.ts`, `src/utils/score.ts`, `src/store/useAppStore.ts`, `src/components/Header/AppHeader.tsx`, `src/App.tsx`
 
-### Phase 3B (Immediate Priority Before Phase 4): Multi-User Profiles, Isolated Persistence & Low-Traffic Cross-Device Sync
+### Phase 3B (Complete): Multi-User Profiles, Isolated Persistence & Low-Traffic Cross-Device Sync
 - **Goal:** Support multiple users with strictly isolated local & cloud data, guarantee zero data loss across webpage closes (auto-restoring the active user immediately from IndexedDB + `pagehide` flush + seamless migration of any Phase 1–3 single-user data), and add low-traffic cross-device sync (visibility-gated periodic sync + user-forced **Sync Now** without hammering user bandwidth or server traffic).
 - **Web Dev Concepts:** Multi-tenant client storage namespacing (`uprosc-app-state:${userId}`), WebCrypto PBKDF2 password hashing & signed HttpOnly/Bearer tokens on Cloudflare Workers, D1 SQLite schema & migrations, offline-first dirty tracking & tombstone deletions (`updatedAt` / `deletedAt`), delta sync & ETag/revision checks (zero payload when idle), `pagehide` + `keepalive` reliability, and entity-level conflict resolution.
 - **Files:**
@@ -169,6 +183,18 @@ export interface Habit extends SyncableRecord {
   - `[NEW]` `src/sync/__tests__/merge.test.ts`, `src/sync/__tests__/syncEngine.test.ts`, `worker/__tests__/syncWorker.test.ts`
   - `[NEW]` `src/components/Header/AccountSyncModal.tsx` (sign-in/register/switch local or synced user, **Sync Now** button, last-synced & pending-changes status)
   - `[MODIFY]` `vite.config.ts` (local `/api` dev proxy + exclude `/api/*` from PWA navigation fallback), `src/types/domain.ts`, `src/store/idbStorage.ts`, `src/store/useAppStore.ts`, `src/components/Header/AppHeader.tsx`, `src/hooks/useTimestampTimer.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
+
+### Phase 3C (Complete): Study & Day-Audit Tracker Bug Fixes & UX Refinement
+- **Goal:** Fix Phase 3 web header/navigation overlap, streamline the Timer view around Timer + Subjects while moving Goals and Analytics into non-interrupting modals/drawers, upgrade Subject quick-start & historical preservation, fix numeric input ergonomics, add multi-goal D-Day milestones (including date-only `0h` targets), and introduce manual 24-hour Day-Audit logging (Sleep, Gym, Other + Study backfills) isolated from Study totals while preserving Phase 3B D1 delta sync and 5:00 AM splitting.
+- **Web Dev Concepts:** CSS stacking contexts (`z-index` + `backdrop-blur` isolation), non-blocking modal/drawer overlays over a running wall-clock timer, string-draft numeric form ergonomics with blur/submit validation, backward-compatible client/D1 entity migrations (`dDayGoal` -> `dDayGoals: DDayGoal[]`, `lastSelectedSubjectId`, session subject snapshots), and domain-separated Day-Audit vs. Study aggregation.
+- **Implemented Fixes & Files:**
+  1. **Header & Nav Overlap Fix:** `[MODIFY]` `src/components/Header/AppHeader.tsx`, `src/App.tsx` — fix stacking-context conflict (`<header>` `z-40` + popovers `z-50` above `<nav>` `z-20 md:z-10`) and responsive header wrapping/spacing so `<nav>` never overlaps the 3 Rings pill or breakdown popover on any web viewport.
+  2. **Clean Timer-First Main Screen:** `[NEW]` `src/components/ModalDialog.tsx`, `[MODIFY]` `src/features/timer/TimerTab.tsx` — keep main Tab 1 focused on Timer + Subjects + Behavioral Companion + compact triggers (**Goals**, **Analytics / Day Audit**, **Manual Log**), opening Goals and Focus/Day-Audit Analytics inside accessible modals without interrupting an active timer.
+  3. **Subject UX, Quick-Start & Historical Preservation:** `[MODIFY]` `src/features/timer/SubjectManager.tsx`, `src/hooks/useTimestampTimer.ts`, `src/store/useAppStore.ts`, `src/utils/focusAnalytics.ts`, `src/sync/merge.ts` — add icon-only Start button (`Play` icon, accessible `aria-label`) per subject row; persist & restore `lastSelectedSubjectId` via `settings` (defaulting to last chosen subject rather than "General Focus"); snapshot `subjectName`/`subjectColor` on `StudySession` so archiving or deleting a subject never deletes or collapses historical sessions/analytics locally or in D1.
+  4. **Number Input Ergonomics & Validation:** `[NEW]` `src/utils/numberInput.ts`, `[MODIFY]` `src/index.css`, `src/features/timer/SubjectManager.tsx`, `src/features/timer/DDayTracker.tsx`, `src/features/timer/TimerTab.tsx` — remove `<input type="number">` up/down spinners via CSS; switch numeric fields to string drafts allowing clearing & typing `0` freely with clear inline blur/submit validation messages.
+  5. **Multiple Goals & Zero-Study-Time Milestones:** `[MODIFY]` `src/types/domain.ts`, `src/sync/types.ts`, `src/store/useAppStore.ts`, `src/store/accountManager.ts`, `src/features/timer/DDayTracker.tsx`, `src/utils/focusAnalytics.ts`, `src/utils/behavioral.ts`, `src/sync/merge.ts`, `worker/sync.ts` — upgrade single `dDayGoal` to `dDayGoals: DDayGoal[]` (with backward-compatible migration of legacy single-goal records), allow `targetStudyHours === 0` for date-only countdown milestones (omitting study-hour progress bar and `h/day` pace), and sync each goal per ID via `entityType: 'dday'`.
+  6. **Manual Day-Audit Logging (Sleep, Gym & Other):** `[NEW]` `src/features/timer/ManualLogModal.tsx`, `[MODIFY]` `src/types/domain.ts`, `src/utils/date.ts`, `src/store/useAppStore.ts`, `src/utils/score.ts`, `src/utils/behavioral.ts`, `src/utils/focusAnalytics.ts`, `src/features/timer/FocusAnalytics.tsx`, `src/sync/merge.ts` — add Manual Log modal supporting Study subjects and non-study Day-Audit presets (`Sleep`, `Gym`, `Other` custom label/color) with start/end date-time validation (including overnight ranges split at 5:00 AM), strictly excluding non-study activities from Ring 1, Focus Goal, D-Day hours, and Study Streaks while displaying all blocks together on the 5:00 AM–5:00 AM Day Audit Timeline & breakdown.
+  7. **Verification:** `[MODIFY]` `src/features/timer/__tests__/TimerTab.test.tsx`, `src/utils/__tests__/focusAnalytics.test.ts`, `src/utils/__tests__/score.test.ts`, `src/utils/__tests__/behavioral.test.ts`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx` (8 macOS/Windows/iOS/Android Portrait & Landscape profiles) + `npx tsc --noEmit`, `npx vitest run`, and `npm run build`.
 
 ### Phase 4: To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration (Tab 2)
 - **Goal:** Implement Today's Tasks (5:00 AM boundary) with priority tags feeding Ring 2, One-Time & Multi-Day tasks with *"Split Evenly Across Days"*, collapsible Monthly/Weekly Calendar view (task loads, spans, deadlines, D-Day), and one-click RFC 5545 `.ics` export — with all tasks and plans scoped strictly per active user (`userId`) and stamped (`updatedAt` / `deletedAt`) for low-traffic cross-device delta sync.

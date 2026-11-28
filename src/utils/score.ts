@@ -40,6 +40,13 @@ export interface RingRatiosInput {
   habitsRatio: number;
 }
 
+/** Returns true when a session represents focused study (excluding Day-Audit activities). */
+export function isStudySession(
+  session: Pick<StudySession, 'activityType'>,
+): boolean {
+  return session.activityType !== 'activity';
+}
+
 /** Clamps any finite number into [0, 1]. Non-finite/negative numbers become 0. */
 export function clampUnitRatio(value: number): number {
   if (!Number.isFinite(value) || value <= 0) {
@@ -183,10 +190,10 @@ export function calculateDailyProductivity({
   activeTimer,
   nowMs = Date.now(),
 }: DailyProductivityInput): ProductivityScoreBreakdown {
-  // Ring 1: Focus Time (logged sessions for logicalDate + live active timer overlap)
+  // Ring 1: Focus Time (study sessions only for logicalDate + live active timer overlap)
   const loggedSeconds = sessions.reduce(
     (sum, session) =>
-      session.logicalDate === logicalDate
+      isStudySession(session) && session.logicalDate === logicalDate
         ? sum + Math.max(0, session.durationSeconds)
         : sum,
     0,

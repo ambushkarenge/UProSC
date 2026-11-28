@@ -8,10 +8,12 @@ import {
 import type { MergeableAppCollections, SyncEntityEnvelope } from '../sync/types';
 import type {
   ActiveTimerState,
+  ActivityCategory,
   DDayGoal,
   DirtyEntityRef,
   Habit,
   LogicalDate,
+  SessionActivityType,
   StudySession,
   Subject,
   SyncEntityType,
@@ -74,11 +76,30 @@ export interface PersistedAppData extends MergeableAppCollections {
   stateUpdatedAt: number;
 }
 
+export interface LogSessionOptions {
+  subjectName?: string;
+  subjectColor?: string;
+  activityType?: SessionActivityType;
+  activityCategory?: ActivityCategory;
+  activityLabel?: string;
+  activityColor?: string;
+  source?: 'timer' | 'manual';
+}
+
+export interface ManualActivityInput {
+  category: ActivityCategory;
+  label: string;
+  color: string;
+  startTime: number;
+  endTime: number;
+}
+
 export interface AppStoreState extends PersistedAppData {
   hasHydrated: boolean;
   setHasHydrated: (hydrated: boolean) => void;
   setDailyStudyGoalMinutes: (minutes: number) => void;
   setSoundEnabled: (enabled: boolean) => void;
+  setLastSelectedSubjectId: (subjectId: string | null) => void;
   addSubject: (input: {
     name: string;
     color: string;
@@ -94,7 +115,9 @@ export interface AppStoreState extends PersistedAppData {
     subjectId: string,
     startTime: number,
     endTime: number,
+    options?: LogSessionOptions,
   ) => StudySession[];
+  logManualActivity: (input: ManualActivityInput) => StudySession[];
   deleteStudySession: (sessionId: string) => void;
   addTask: (
     input: Omit<TodoTask, 'id' | 'completed'> & { completed?: boolean },
@@ -110,7 +133,14 @@ export interface AppStoreState extends PersistedAppData {
       | ((previous: ActiveTimerState) => ActiveTimerState),
     updatedAt?: number,
   ) => void;
-  setDDayGoal: (goal: DDayGoal | null) => void;
+  addDDayGoal: (
+    input: Omit<DDayGoal, 'id' | 'updatedAt' | 'deletedAt'> & { id?: string },
+  ) => DDayGoal;
+  updateDDayGoal: (
+    id: string,
+    patch: Partial<Pick<DDayGoal, 'title' | 'targetDate' | 'targetStudyHours'>>,
+  ) => void;
+  deleteDDayGoal: (id: string) => void;
   resetAllData: () => void;
 }
 
@@ -123,14 +153,14 @@ function createInitialPersistedData(
     activeUserId: userId,
     dailyStudyGoalMinutes: DEFAULT_DAILY_STUDY_GOAL_MINUTES,
     soundEnabled: true,
+    lastSelectedSubjectId: null,
     settingsUpdatedAt: 0,
     subjects: [],
     sessions: [],
     tasks: [],
     multiDayPlans: [],
     habits: [],
-    dDayGoal: null,
-    dDayUpdatedAt: 0,
+    dDayGoals: [],
     activeTimer: mirror ? mirror.timer : { ...DEFAULT_ACTIVE_TIMER },
     activeTimerUpdatedAt: mirror ? mirror.updatedAt : 0,
     stateUpdatedAt: mirror ? mirror.updatedAt : 0,
@@ -144,14 +174,14 @@ export function extractPersistedAppData(state: PersistedAppData): PersistedAppDa
     activeUserId: state.activeUserId,
     dailyStudyGoalMinutes: state.dailyStudyGoalMinutes,
     soundEnabled: state.soundEnabled,
+    lastSelectedSubjectId: state.lastSelectedSubjectId,
     settingsUpdatedAt: state.settingsUpdatedAt,
     subjects: state.subjects,
     sessions: state.sessions,
     tasks: state.tasks,
     multiDayPlans: state.multiDayPlans,
     habits: state.habits,
-    dDayGoal: state.dDayGoal,
-    dDayUpdatedAt: state.dDayUpdatedAt,
+    dDayGoals: state.dDayGoals,
     activeTimer: state.activeTimer,
     activeTimerUpdatedAt: state.activeTimerUpdatedAt,
     stateUpdatedAt: state.stateUpdatedAt,
@@ -160,33 +190,92 @@ export function extractPersistedAppData(state: PersistedAppData): PersistedAppDa
   };
 }
 
+function normalizePersistedPartial(
+  s: Partial<PersistedAppData> & {
+    dDayGoal?: DDayGoal | null;
+    dDayUpdatedAt?: number;
+  },
+): PersistedAppData {
+  const userId =
+    typeof s.activeUserId === 'string' && s.activeUserId.length > 0
+      ? s.activeUserId
+      : DEFAULT_LOCAL_USER_ID;
+  const base = createInitialPersistedData(userId, true);
+  const subjects = Array.isArray(s.subjects) ? s.subjects : [];
+
+  let dDayGoals: DDayGoal[] = [];
+  if (Array.isArray(s.dDayGoals)) {
+    dDayGoals = s.dDayGoals.map((goal) => ({
+      ...goal,
+      id: goal.id || 'dday-primary',
+      targetStudyHours: Math.max(0, Number(goal.targetStudyHours) || 0),
+    }));
+  } else if (s.dDayGoal && typeof s.dDayGoal === 'object') {
+    const legacy = s.dDayGoal;
+    dDayGoals = [
+      {
+        ...legacy,
+        id: legacy.id || 'dday-primary',
+        targetStudyHours: Math.max(0, Number(legacy.targetStudyHours) || 0),
+        updatedAt: legacy.updatedAt ?? s.dDayUpdatedAt ?? s.stateUpdatedAt ?? 0,
+      },
+    ];
+  }
+
+  const lastSelectedSubjectId =
+    typeof s.lastSelectedSubjectId === 'string'
+      ? s.lastSelectedSubjectId
+      : s.lastSelectedSubjectId === null
+        ? null
+        : typeof s.activeTimer?.subjectId === 'string'
+          ? s.activeTimer.subjectId
+          : null;
+
+  let activeTimer = s.activeTimer ?? base.activeTimer;
+  if (
+    activeTimer.status === 'idle' &&
+    activeTimer.subjectId === null &&
+    lastSelectedSubjectId &&
+    subjects.some((subj) => subj.id === lastSelectedSubjectId && !subj.archived)
+  ) {
+    activeTimer = {
+      ...activeTimer,
+      subjectId: lastSelectedSubjectId,
+    };
+  }
+
+  const normalized: PersistedAppData = {
+    ...base,
+    ...s,
+    activeUserId: userId,
+    lastSelectedSubjectId,
+    subjects,
+    sessions: Array.isArray(s.sessions) ? s.sessions : [],
+    tasks: Array.isArray(s.tasks) ? s.tasks : [],
+    multiDayPlans: Array.isArray(s.multiDayPlans) ? s.multiDayPlans : [],
+    habits: Array.isArray(s.habits) ? s.habits : [],
+    dDayGoals,
+    activeTimer,
+    tombstones:
+      s.tombstones && typeof s.tombstones === 'object' ? s.tombstones : {},
+    dirtyEntities:
+      s.dirtyEntities && typeof s.dirtyEntities === 'object'
+        ? s.dirtyEntities
+        : {},
+  };
+
+  delete (normalized as unknown as Record<string, unknown>).dDayGoal;
+  delete (normalized as unknown as Record<string, unknown>).dDayUpdatedAt;
+  return normalized;
+}
+
 function parseEnvelopeState(raw: string | null): PersistedAppData | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { state?: Partial<PersistedAppData> };
     const s = parsed?.state;
     if (!s || typeof s !== 'object') return null;
-    const base = createInitialPersistedData(
-      typeof s.activeUserId === 'string' && s.activeUserId.length > 0
-        ? s.activeUserId
-        : DEFAULT_LOCAL_USER_ID,
-      true,
-    );
-    return {
-      ...base,
-      ...s,
-      subjects: Array.isArray(s.subjects) ? s.subjects : [],
-      sessions: Array.isArray(s.sessions) ? s.sessions : [],
-      tasks: Array.isArray(s.tasks) ? s.tasks : [],
-      multiDayPlans: Array.isArray(s.multiDayPlans) ? s.multiDayPlans : [],
-      habits: Array.isArray(s.habits) ? s.habits : [],
-      tombstones:
-        s.tombstones && typeof s.tombstones === 'object' ? s.tombstones : {},
-      dirtyEntities:
-        s.dirtyEntities && typeof s.dirtyEntities === 'object'
-          ? s.dirtyEntities
-          : {},
-    };
+    return normalizePersistedPartial(s);
   } catch {
     return null;
   }
@@ -306,6 +395,26 @@ export const useAppStore = create<AppStoreState>()(
         }));
       },
 
+      setLastSelectedSubjectId: (subjectId) => {
+        const now = Date.now();
+        set((state) => {
+          if (state.lastSelectedSubjectId === subjectId) {
+            return state;
+          }
+          return {
+            lastSelectedSubjectId: subjectId,
+            settingsUpdatedAt: now,
+            stateUpdatedAt: now,
+            dirtyEntities: withDirtyMark(
+              state.dirtyEntities,
+              'settings',
+              'settings',
+              now,
+            ),
+          };
+        });
+      },
+
       addSubject: ({ name, color, dailyGoalMinutes = 60 }) => {
         const now = Date.now();
         const created: Subject = {
@@ -356,20 +465,39 @@ export const useAppStore = create<AppStoreState>()(
 
       toggleArchiveSubject: (id) => {
         const now = Date.now();
-        set((state) => ({
-          subjects: state.subjects.map((subject) =>
-            subject.id === id
-              ? { ...subject, archived: !subject.archived, updatedAt: now }
-              : subject,
-          ),
-          stateUpdatedAt: now,
-          dirtyEntities: withDirtyMark(state.dirtyEntities, 'subject', id, now),
-        }));
+        set((state) => {
+          const target = state.subjects.find((subject) => subject.id === id);
+          const willArchive = target ? !target.archived : false;
+          const clearingSelection =
+            willArchive && state.lastSelectedSubjectId === id;
+
+          let nextDirty = withDirtyMark(state.dirtyEntities, 'subject', id, now);
+          if (clearingSelection) {
+            nextDirty = withDirtyMark(nextDirty, 'settings', 'settings', now);
+          }
+
+          return {
+            subjects: state.subjects.map((subject) =>
+              subject.id === id
+                ? { ...subject, archived: !subject.archived, updatedAt: now }
+                : subject,
+            ),
+            lastSelectedSubjectId: clearingSelection
+              ? null
+              : state.lastSelectedSubjectId,
+            settingsUpdatedAt: clearingSelection ? now : state.settingsUpdatedAt,
+            stateUpdatedAt: now,
+            dirtyEntities: nextDirty,
+          };
+        });
       },
 
       deleteSubject: (id) => {
         const now = Date.now();
         set((state) => {
+          const deletedSubject = state.subjects.find(
+            (subject) => subject.id === id,
+          );
           const shouldClearActive =
             state.activeTimer.status === 'idle' &&
             state.activeTimer.subjectId === id;
@@ -379,18 +507,47 @@ export const useAppStore = create<AppStoreState>()(
           if (shouldClearActive) {
             saveActiveTimerMirror(nextTimer, now, state.activeUserId);
           }
+          const clearingSelection = state.lastSelectedSubjectId === id;
 
           let nextDirty = withDirtyMark(state.dirtyEntities, 'subject', id, now);
           if (shouldClearActive) {
             nextDirty = withDirtyMark(nextDirty, 'activeTimer', 'activeTimer', now);
           }
+          if (clearingSelection) {
+            nextDirty = withDirtyMark(nextDirty, 'settings', 'settings', now);
+          }
+
+          // Snapshot subject metadata onto any legacy sessions that lacked a snapshot
+          const nextSessions = deletedSubject
+            ? state.sessions.map((session) => {
+                if (
+                  session.subjectId !== id ||
+                  session.activityType === 'activity' ||
+                  (session.subjectName && session.subjectColor)
+                ) {
+                  return session;
+                }
+                nextDirty = withDirtyMark(nextDirty, 'session', session.id, now);
+                return {
+                  ...session,
+                  subjectName: session.subjectName ?? deletedSubject.name,
+                  subjectColor: session.subjectColor ?? deletedSubject.color,
+                  updatedAt: now,
+                };
+              })
+            : state.sessions;
 
           return {
             subjects: state.subjects.filter((subject) => subject.id !== id),
+            sessions: nextSessions,
             activeTimer: nextTimer,
             activeTimerUpdatedAt: shouldClearActive
               ? now
               : state.activeTimerUpdatedAt,
+            lastSelectedSubjectId: clearingSelection
+              ? null
+              : state.lastSelectedSubjectId,
+            settingsUpdatedAt: clearingSelection ? now : state.settingsUpdatedAt,
             stateUpdatedAt: now,
             tombstones: withTombstone(state.tombstones, 'subject', id, now),
             dirtyEntities: nextDirty,
@@ -398,12 +555,29 @@ export const useAppStore = create<AppStoreState>()(
         });
       },
 
-      logStudySession: (subjectId, startTime, endTime) => {
+      logStudySession: (subjectId, startTime, endTime, options) => {
         const now = Date.now();
+        const currentSubjects = get().subjects;
+        const isActivity = options?.activityType === 'activity';
+        const matchedSubject = !isActivity
+          ? currentSubjects.find((s) => s.id === subjectId)
+          : undefined;
+
         const rawSegments = splitSessionByLogicalDay({
           subjectId,
           startTime,
           endTime,
+          subjectName: isActivity
+            ? undefined
+            : (options?.subjectName ?? matchedSubject?.name),
+          subjectColor: isActivity
+            ? undefined
+            : (options?.subjectColor ?? matchedSubject?.color),
+          activityType: options?.activityType ?? 'study',
+          activityCategory: options?.activityCategory,
+          activityLabel: options?.activityLabel,
+          activityColor: options?.activityColor,
+          source: options?.source ?? 'timer',
         });
         const segments: StudySession[] = rawSegments.map((seg) => ({
           ...seg,
@@ -430,6 +604,17 @@ export const useAppStore = create<AppStoreState>()(
           });
         }
         return segments;
+      },
+
+      logManualActivity: ({ category, label, color, startTime, endTime }) => {
+        const trimmedLabel = label.trim() || 'Activity';
+        return get().logStudySession(`activity:${category}`, startTime, endTime, {
+          activityType: 'activity',
+          activityCategory: category,
+          activityLabel: trimmedLabel,
+          activityColor: color,
+          source: 'manual',
+        });
       },
 
       deleteStudySession: (sessionId) => {
@@ -585,40 +770,64 @@ export const useAppStore = create<AppStoreState>()(
         }));
       },
 
-      setDDayGoal: (goal) => {
+      addDDayGoal: ({ id, title, targetDate, targetStudyHours }) => {
         const now = Date.now();
-        set((state) => {
-          if (goal === null) {
-            return {
-              dDayGoal: null,
-              dDayUpdatedAt: now,
-              stateUpdatedAt: now,
-              tombstones: state.dDayGoal
-                ? withTombstone(state.tombstones, 'dday', 'dday', now)
-                : state.tombstones,
-              dirtyEntities: state.dDayGoal
-                ? withDirtyMark(state.dirtyEntities, 'dday', 'dday', now)
-                : state.dirtyEntities,
-            };
-          }
+        const created: DDayGoal = {
+          id: id ?? createId('dday'),
+          title: title.trim(),
+          targetDate,
+          targetStudyHours: Math.max(0, Math.min(5000, Math.round(targetStudyHours))),
+          updatedAt: now,
+        };
+        set((state) => ({
+          dDayGoals: [...state.dDayGoals, created],
+          stateUpdatedAt: now,
+          tombstones: withoutTombstone(state.tombstones, 'dday', created.id),
+          dirtyEntities: withDirtyMark(
+            state.dirtyEntities,
+            'dday',
+            created.id,
+            now,
+          ),
+        }));
+        return created;
+      },
 
-          const stamped: DDayGoal = {
-            ...goal,
-            updatedAt: now,
-          };
-          return {
-            dDayGoal: stamped,
-            dDayUpdatedAt: now,
-            stateUpdatedAt: now,
-            tombstones: withoutTombstone(state.tombstones, 'dday', 'dday'),
-            dirtyEntities: withDirtyMark(
-              state.dirtyEntities,
-              'dday',
-              'dday',
-              now,
-            ),
-          };
-        });
+      updateDDayGoal: (id, patch) => {
+        const now = Date.now();
+        set((state) => ({
+          dDayGoals: state.dDayGoals.map((goal) =>
+            goal.id === id
+              ? {
+                  ...goal,
+                  ...patch,
+                  title:
+                    patch.title !== undefined ? patch.title.trim() : goal.title,
+                  targetStudyHours:
+                    patch.targetStudyHours !== undefined
+                      ? Math.max(
+                          0,
+                          Math.min(5000, Math.round(patch.targetStudyHours)),
+                        )
+                      : goal.targetStudyHours,
+                  updatedAt: now,
+                }
+              : goal,
+          ),
+          stateUpdatedAt: now,
+          tombstones: withoutTombstone(state.tombstones, 'dday', id),
+          dirtyEntities: withDirtyMark(state.dirtyEntities, 'dday', id, now),
+        }));
+      },
+
+      deleteDDayGoal: (id) => {
+        const now = Date.now();
+        set((state) => ({
+          dDayGoals: state.dDayGoals.filter((goal) => goal.id !== id),
+          stateUpdatedAt: now,
+          tombstones: withTombstone(state.tombstones, 'dday', id, now),
+          dirtyEntities: withDirtyMark(state.dirtyEntities, 'dday', id, now),
+        }));
       },
 
       resetAllData: () => {
@@ -645,6 +854,21 @@ export const useAppStore = create<AppStoreState>()(
           mirror.updatedAt > rehydratedState.activeTimerUpdatedAt
         ) {
           rehydratedState.setActiveTimer(mirror.timer, mirror.updatedAt);
+        } else if (
+          rehydratedState.activeTimer.status === 'idle' &&
+          rehydratedState.activeTimer.subjectId === null &&
+          rehydratedState.lastSelectedSubjectId &&
+          rehydratedState.subjects.some(
+            (s) => s.id === rehydratedState.lastSelectedSubjectId && !s.archived,
+          )
+        ) {
+          rehydratedState.setActiveTimer(
+            {
+              ...rehydratedState.activeTimer,
+              subjectId: rehydratedState.lastSelectedSubjectId,
+            },
+            rehydratedState.activeTimerUpdatedAt || Date.now(),
+          );
         }
         rehydratedState.setHasHydrated(true);
       },

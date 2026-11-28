@@ -295,30 +295,54 @@ function stampLegacyDataForUser(
           updatedAt: h.updatedAt ?? h.createdAt ?? nowMs,
         }))
       : [];
-    const rawDDay = stateObj.dDayGoal as DDayGoal | null | undefined;
-    const dDayGoal = rawDDay
-      ? { ...rawDDay, updatedAt: rawDDay.updatedAt ?? nowMs }
+    const rawDDayGoals = Array.isArray(stateObj.dDayGoals)
+      ? (stateObj.dDayGoals as DDayGoal[]).map((g) => ({
+          ...g,
+          id: g.id || 'dday-primary',
+          targetStudyHours: Math.max(0, Number(g.targetStudyHours) || 0),
+          updatedAt: g.updatedAt ?? nowMs,
+        }))
       : null;
+    const rawDDay = stateObj.dDayGoal as DDayGoal | null | undefined;
+    const dDayGoals: DDayGoal[] = rawDDayGoals
+      ? rawDDayGoals
+      : rawDDay
+        ? [
+            {
+              ...rawDDay,
+              id: rawDDay.id || 'dday-primary',
+              targetStudyHours: Math.max(0, Number(rawDDay.targetStudyHours) || 0),
+              updatedAt: rawDDay.updatedAt ?? (typeof stateObj.dDayUpdatedAt === 'number' ? stateObj.dDayUpdatedAt : nowMs),
+            },
+          ]
+        : [];
+
+    const activeTimerObj = stateObj.activeTimer as
+      | { subjectId?: string | null }
+      | undefined;
+    const lastSelectedSubjectId =
+      typeof stateObj.lastSelectedSubjectId === 'string'
+        ? stateObj.lastSelectedSubjectId
+        : stateObj.lastSelectedSubjectId === null
+          ? null
+          : typeof activeTimerObj?.subjectId === 'string'
+            ? activeTimerObj.subjectId
+            : null;
 
     const migratedState = {
       ...stateObj,
       activeUserId: targetUserId,
+      lastSelectedSubjectId,
       subjects,
       sessions,
       tasks,
       multiDayPlans,
       habits,
-      dDayGoal,
+      dDayGoals,
       settingsUpdatedAt:
         typeof stateObj.settingsUpdatedAt === 'number'
           ? stateObj.settingsUpdatedAt
           : nowMs,
-      dDayUpdatedAt:
-        typeof stateObj.dDayUpdatedAt === 'number'
-          ? stateObj.dDayUpdatedAt
-          : dDayGoal
-            ? nowMs
-            : 0,
       stateUpdatedAt:
         typeof stateObj.stateUpdatedAt === 'number'
           ? stateObj.stateUpdatedAt
@@ -332,6 +356,8 @@ function stampLegacyDataForUser(
           ? stateObj.dirtyEntities
           : {},
     };
+    delete (migratedState as Record<string, unknown>).dDayGoal;
+    delete (migratedState as Record<string, unknown>).dDayUpdatedAt;
 
     return JSON.stringify({
       state: migratedState,

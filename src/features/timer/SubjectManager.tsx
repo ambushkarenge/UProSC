@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   Pencil,
+  Play,
   Plus,
   Trash2,
   X,
@@ -15,6 +16,8 @@ import {
   formatDurationCompact,
   formatMinutesCompact,
 } from '../../utils/date';
+import { parseNumericDraft } from '../../utils/numberInput';
+import { isStudySession } from '../../utils/score';
 import {
   QUICK_STARTER_SUBJECTS,
   SUBJECT_COLOR_OPTIONS,
@@ -23,6 +26,7 @@ import {
 interface SubjectManagerProps {
   selectedSubjectId: string | null;
   onSelectSubject: (subjectId: string | null) => void;
+  onStartSubject: (subjectId: string) => void;
   todayLogicalDate: LogicalDate;
   liveSubjectId: string | null;
   liveSecondsToday: number;
@@ -34,6 +38,10 @@ interface SubjectFormState {
   color: string;
   dailyGoalMinutes: number;
 }
+
+const GOAL_MIN_MINUTES = 5;
+const GOAL_MAX_MINUTES = 720;
+const GOAL_RANGE_ERROR = 'Enter 5–720 minutes.';
 
 function SubjectEditorForm({
   initial,
@@ -48,27 +56,53 @@ function SubjectEditorForm({
 }) {
   const [name, setName] = useState(initial.name);
   const [color, setColor] = useState(initial.color);
-  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(
-    initial.dailyGoalMinutes,
+  const [dailyGoalDraft, setDailyGoalDraft] = useState(
+    String(initial.dailyGoalMinutes),
   );
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
+
+  const validateGoalDraft = (draft: string) =>
+    parseNumericDraft(draft, {
+      min: GOAL_MIN_MINUTES,
+      max: GOAL_MAX_MINUTES,
+      integer: true,
+      rangeError: GOAL_RANGE_ERROR,
+    });
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    const goalCheck = validateGoalDraft(dailyGoalDraft);
+
+    if (!trimmed) {
+      setNameError('Enter a subject name.');
+    } else {
+      setNameError(null);
+    }
+
+    if (!goalCheck.ok) {
+      setGoalError(goalCheck.error);
+    } else {
+      setGoalError(null);
+    }
+
+    if (!trimmed || !goalCheck.ok) return;
+
     onSubmit({
       name: trimmed,
       color,
-      dailyGoalMinutes: Math.max(5, Math.min(720, Math.round(dailyGoalMinutes))),
+      dailyGoalMinutes: goalCheck.value,
     });
   };
 
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       className="mt-3 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/70"
     >
-      <div className="grid gap-3 sm:grid-cols-[1fr_7.5rem]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_8.5rem]">
         <label className="block">
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
             Subject name
@@ -76,12 +110,30 @@ function SubjectEditorForm({
           <input
             type="text"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (nameError && e.target.value.trim()) {
+                setNameError(null);
+              }
+            }}
+            onBlur={() => {
+              if (!name.trim()) {
+                setNameError('Enter a subject name.');
+              }
+            }}
             placeholder="e.g. Organic Chemistry"
-            required
             maxLength={48}
+            aria-invalid={Boolean(nameError)}
             className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           />
+          {nameError && (
+            <span
+              role="alert"
+              className="mt-1 block text-[11px] font-medium text-rose-600 dark:text-rose-400"
+            >
+              {nameError}
+            </span>
+          )}
         </label>
 
         <label className="block">
@@ -90,15 +142,32 @@ function SubjectEditorForm({
           </span>
           <input
             type="number"
-            min={5}
-            max={720}
-            step={5}
-            value={dailyGoalMinutes}
-            onChange={(e) =>
-              setDailyGoalMinutes(Number(e.target.value) || 30)
-            }
+            inputMode="numeric"
+            min={GOAL_MIN_MINUTES}
+            max={GOAL_MAX_MINUTES}
+            value={dailyGoalDraft}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setDailyGoalDraft(nextVal);
+              if (goalError && validateGoalDraft(nextVal).ok) {
+                setGoalError(null);
+              }
+            }}
+            onBlur={() => {
+              const check = validateGoalDraft(dailyGoalDraft);
+              setGoalError(check.ok ? null : check.error);
+            }}
+            aria-invalid={Boolean(goalError)}
             className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-rose-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           />
+          {goalError && (
+            <span
+              role="alert"
+              className="mt-1 block text-[11px] font-medium text-rose-600 dark:text-rose-400"
+            >
+              {goalError}
+            </span>
+          )}
         </label>
       </div>
 
@@ -144,8 +213,7 @@ function SubjectEditorForm({
           </button>
           <button
             type="submit"
-            disabled={!name.trim()}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
           >
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
             {submitLabel}
@@ -163,6 +231,7 @@ function SubjectEditorForm({
 export function SubjectManager({
   selectedSubjectId,
   onSelectSubject,
+  onStartSubject,
   todayLogicalDate,
   liveSubjectId,
   liveSecondsToday,
@@ -184,7 +253,9 @@ export function SubjectManager({
   const todaySecondsBySubject = useMemo(() => {
     const map = new Map<string, number>();
     for (const session of sessions) {
-      if (session.logicalDate !== todayLogicalDate) continue;
+      if (!isStudySession(session) || session.logicalDate !== todayLogicalDate) {
+        continue;
+      }
       map.set(
         session.subjectId,
         (map.get(session.subjectId) ?? 0) + Math.max(0, session.durationSeconds),
@@ -365,6 +436,20 @@ export function SubjectManager({
                   </button>
 
                   <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={isTimerActive}
+                      onClick={() => onStartSubject(subject.id)}
+                      aria-label={`Start focus for ${subject.name}`}
+                      title={
+                        isTimerActive
+                          ? 'Stop active timer before starting another subject'
+                          : `Start focus for ${subject.name}`
+                      }
+                      className="rounded-lg p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-35 dark:text-rose-400 dark:hover:bg-rose-950/60"
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => {

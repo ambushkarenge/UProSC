@@ -262,6 +262,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         const main = screen.getByRole('main');
 
         expect(header?.className).toContain('env(safe-area-inset-top)');
+        expect(header?.className).toContain('z-40');
         expect(header?.firstElementChild?.className).toContain(
           'env(safe-area-inset-left)',
         );
@@ -271,23 +272,41 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(nav.className).toContain('env(safe-area-inset-bottom)');
         expect(nav.className).toContain('env(safe-area-inset-left)');
         expect(nav.className).toContain('env(safe-area-inset-right)');
+        expect(nav.className).toContain('z-20');
+        expect(nav.className).toContain('md:z-10');
         expect(main.className).toContain('orientation:landscape');
 
-        // Phase 3: Focus Timer, Subject quick-add, Full-Screen Clock & Landscape safe-area checks
+        // Phase 3 & 3C: Clean Timer-First main screen, Subject quick-add, Modals, Full-Screen Clock & Landscape safe-area checks
         expect(
           screen.getByRole('heading', {
-            name: 'Focus Timer & Study Analytics',
+            name: 'Focus Timer',
           }),
         ).toBeInTheDocument();
         expect(
           screen.getByRole('heading', { name: 'Subjects' }),
         ).toBeInTheDocument();
-        expect(
-          screen.getByRole('heading', { name: 'D-Day Study Goal' }),
-        ).toBeInTheDocument();
-        expect(
-          screen.getByRole('heading', { name: 'Focus Analytics' }),
-        ).toBeInTheDocument();
+
+        // Goals, Analytics / Day Audit, and Manual Log modals stay viewport-bounded across portrait & landscape
+        fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
+        const goalsDialog = screen.getByRole('dialog', { name: 'D-Day Goals' });
+        expect(goalsDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+        );
+        const analyticsDialog = screen.getByRole('dialog', {
+          name: 'Focus and Day-Audit Analytics',
+        });
+        expect(analyticsDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
+        const manualDialog = screen.getByRole('dialog', {
+          name: 'Manual log entry',
+        });
+        expect(manualDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
 
         fireEvent.click(screen.getByRole('button', { name: '+ Coding' }));
         fireEvent.click(screen.getByRole('button', { name: 'Start Focus' }));
@@ -383,6 +402,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         const ringsDialog = screen.getByRole('dialog', {
           name: 'Daily activity rings breakdown',
         });
+        expect(ringsDialog.className).toContain('z-50');
         expect(ringsDialog.className).toContain('max-w-[calc(100vw-2rem)]');
         expect(ringsDialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
         expect(ringsDialog.className).toContain('overflow-y-auto');

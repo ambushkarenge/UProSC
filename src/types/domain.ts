@@ -52,9 +52,19 @@ export interface Subject extends SyncableRecord {
   createdAt: number;
 }
 
+export type SessionActivityType = 'study' | 'activity';
+export type ActivityCategory = 'sleep' | 'gym' | 'other';
+
 export interface StudySession extends SyncableRecord {
   id: string;
   subjectId: string;
+  subjectName?: string;
+  subjectColor?: string;
+  activityType?: SessionActivityType;
+  activityCategory?: ActivityCategory;
+  activityLabel?: string;
+  activityColor?: string;
+  source?: 'timer' | 'manual';
   startTime: number; // epoch ms
   endTime: number; // epoch ms
   durationSeconds: number;
@@ -108,6 +118,7 @@ export interface UserSettingsData extends SyncableRecord {
   id: 'settings';
   dailyStudyGoalMinutes: number;
   soundEnabled: boolean;
+  lastSelectedSubjectId?: string | null;
 }
 
 export type TimerMode = 'stopwatch' | 'countdown';

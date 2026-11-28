@@ -1,7 +1,9 @@
 import type {
   ActiveTimerState,
+  ActivityCategory,
   DDayGoal,
   LogicalDate,
+  SessionActivityType,
   StudySession,
   Subject,
 } from '../types/domain';
@@ -16,6 +18,7 @@ import {
   clampUnitRatio,
   getActiveTimerElapsedMs,
   getActiveTimerSecondsForLogicalDate,
+  isStudySession,
 } from './score';
 
 export type AnalyticsRange = 'today' | '7d' | 'all';
@@ -40,12 +43,34 @@ export interface TimelineBlock {
   subjectId: string;
   subjectName: string;
   color: string;
+  activityType: SessionActivityType;
+  activityCategory?: ActivityCategory;
+  source?: 'timer' | 'manual';
   startTime: number;
   endTime: number;
   durationSeconds: number;
   startFraction: number;
   widthFraction: number;
   isLive: boolean;
+}
+
+export interface DayAuditItem {
+  key: string;
+  label: string;
+  color: string;
+  activityType: SessionActivityType;
+  activityCategory?: ActivityCategory;
+  seconds: number;
+  percentageOfTracked: number;
+  percentageOfDay: number;
+}
+
+export interface DayAuditBreakdownResult {
+  totalStudySeconds: number;
+  totalActivitySeconds: number;
+  totalTrackedSeconds: number;
+  untrackedSeconds: number;
+  items: DayAuditItem[];
 }
 
 export interface PeakHourBucket {
@@ -67,6 +92,7 @@ export interface DDayProgress {
   goal: DDayGoal;
   daysRemaining: number;
   badgeText: string;
+  hasStudyTarget: boolean;
   loggedHours: number;
   remainingHours: number;
   progressRatio: number;
@@ -80,11 +106,47 @@ export interface DDayProgress {
 const FALLBACK_SUBJECT_NAME = 'General Focus';
 const FALLBACK_SUBJECT_COLOR = '#64748b';
 
+export function resolveSessionDisplayMeta(
+  session: StudySession,
+  subjectMap: Map<string, Subject>,
+): { id: string; name: string; color: string; dailyGoalMinutes: number } {
+  if (!isStudySession(session)) {
+    return {
+      id: session.subjectId,
+      name: session.activityLabel?.trim() || 'Activity',
+      color: session.activityColor || FALLBACK_SUBJECT_COLOR,
+      dailyGoalMinutes: 0,
+    };
+  }
+  const found =
+    session.subjectId && session.subjectId !== 'unassigned'
+      ? subjectMap.get(session.subjectId)
+      : undefined;
+  if (found) {
+    return found;
+  }
+  if (session.subjectName || session.subjectColor) {
+    return {
+      id: session.subjectId || 'unassigned',
+      name: session.subjectName || FALLBACK_SUBJECT_NAME,
+      color: session.subjectColor || FALLBACK_SUBJECT_COLOR,
+      dailyGoalMinutes: 0,
+    };
+  }
+  return {
+    id: session.subjectId || 'unassigned',
+    name: FALLBACK_SUBJECT_NAME,
+    color: FALLBACK_SUBJECT_COLOR,
+    dailyGoalMinutes: 0,
+  };
+}
+
 function resolveSubjectMeta(
   subjectId: string | null,
   subjectMap: Map<string, Subject>,
+  snapshot?: { name?: string; color?: string },
 ): { id: string; name: string; color: string; dailyGoalMinutes: number } {
-  if (!subjectId) {
+  if (!subjectId || subjectId === 'unassigned') {
     return {
       id: 'unassigned',
       name: FALLBACK_SUBJECT_NAME,
@@ -93,15 +155,23 @@ function resolveSubjectMeta(
     };
   }
   const found = subjectMap.get(subjectId);
-  if (!found) {
+  if (found) {
+    return found;
+  }
+  if (snapshot?.name || snapshot?.color) {
     return {
       id: subjectId,
-      name: FALLBACK_SUBJECT_NAME,
-      color: FALLBACK_SUBJECT_COLOR,
+      name: snapshot.name || FALLBACK_SUBJECT_NAME,
+      color: snapshot.color || FALLBACK_SUBJECT_COLOR,
       dailyGoalMinutes: 0,
     };
   }
-  return found;
+  return {
+    id: subjectId,
+    name: FALLBACK_SUBJECT_NAME,
+    color: FALLBACK_SUBJECT_COLOR,
+    dailyGoalMinutes: 0,
+  };
 }
 
 function isLogicalDateInRange(
@@ -188,8 +258,10 @@ export function computeSubjectBreakdown({
 }): SubjectBreakdownResult {
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
   const totals = new Map<string, number>();
+  const snapshots = new Map<string, { name?: string; color?: string }>();
 
   for (const session of sessions) {
+    if (!isStudySession(session)) continue;
     if (!isLogicalDateInRange(session.logicalDate, logicalDate, range)) {
       continue;
     }
@@ -199,6 +271,12 @@ export function computeSubjectBreakdown({
       session.subjectId,
       (totals.get(session.subjectId) ?? 0) + seconds,
     );
+    if ((session.subjectName || session.subjectColor) && !snapshots.has(session.subjectId)) {
+      snapshots.set(session.subjectId, {
+        name: session.subjectName,
+        color: session.subjectColor,
+      });
+    }
   }
 
   if (activeTimer && activeTimer.status !== 'idle') {
@@ -223,6 +301,7 @@ export function computeSubjectBreakdown({
       const meta = resolveSubjectMeta(
         subjectId === 'unassigned' ? null : subjectId,
         subjectMap,
+        snapshots.get(subjectId),
       );
       const share = totalSeconds > 0 ? seconds / totalSeconds : 0;
       return {
@@ -269,12 +348,15 @@ export function computeDailyTimeline({
     const clampedEnd = Math.min(session.endTime, dayEnd);
     if (clampedEnd <= clampedStart) continue;
 
-    const meta = resolveSubjectMeta(session.subjectId, subjectMap);
+    const meta = resolveSessionDisplayMeta(session, subjectMap);
     blocks.push({
       id: session.id,
       subjectId: session.subjectId,
       subjectName: meta.name,
       color: meta.color,
+      activityType: isStudySession(session) ? 'study' : 'activity',
+      activityCategory: session.activityCategory,
+      source: session.source,
       startTime: clampedStart,
       endTime: clampedEnd,
       durationSeconds: Math.round((clampedEnd - clampedStart) / 1000),
@@ -296,6 +378,8 @@ export function computeDailyTimeline({
       subjectId: meta.id,
       subjectName: meta.name,
       color: meta.color,
+      activityType: 'study',
+      source: 'timer',
       startTime: clampedStart,
       endTime: clampedEnd,
       durationSeconds: Math.round((clampedEnd - clampedStart) / 1000),
@@ -306,6 +390,125 @@ export function computeDailyTimeline({
   });
 
   return blocks.sort((a, b) => a.startTime - b.startTime);
+}
+
+/**
+ * Computes the 24-hour Day-Audit breakdown separating focused study from
+ * non-study activities (`Sleep`, `Gym`, `Other`) across the selected range.
+ */
+export function computeDayAuditBreakdown({
+  logicalDate,
+  range,
+  sessions,
+  activeTimer,
+  nowMs = Date.now(),
+}: {
+  logicalDate: LogicalDate;
+  range: AnalyticsRange;
+  sessions: readonly StudySession[];
+  activeTimer?: ActiveTimerState;
+  nowMs?: number;
+}): DayAuditBreakdownResult {
+  let totalStudySeconds = 0;
+  let totalActivitySeconds = 0;
+
+  const activityGroups = new Map<
+    string,
+    {
+      key: string;
+      label: string;
+      color: string;
+      activityCategory?: ActivityCategory;
+      seconds: number;
+    }
+  >();
+
+  for (const session of sessions) {
+    if (!isLogicalDateInRange(session.logicalDate, logicalDate, range)) {
+      continue;
+    }
+    const seconds = Math.max(0, session.durationSeconds);
+    if (seconds === 0) continue;
+
+    if (isStudySession(session)) {
+      totalStudySeconds += seconds;
+    } else {
+      totalActivitySeconds += seconds;
+      const category = session.activityCategory ?? 'other';
+      const label = session.activityLabel?.trim() || 'Activity';
+      const color = session.activityColor || FALLBACK_SUBJECT_COLOR;
+      const key = `${category}:${label.toLowerCase()}`;
+      const prev = activityGroups.get(key);
+      if (prev) {
+        prev.seconds += seconds;
+      } else {
+        activityGroups.set(key, {
+          key,
+          label,
+          color,
+          activityCategory: category,
+          seconds,
+        });
+      }
+    }
+  }
+
+  if (activeTimer && activeTimer.status !== 'idle') {
+    const liveSeconds =
+      range === 'today'
+        ? getActiveTimerSecondsForLogicalDate(activeTimer, logicalDate, nowMs)
+        : Math.floor(getActiveTimerElapsedMs(activeTimer, nowMs) / 1000);
+    totalStudySeconds += liveSeconds;
+  }
+
+  const totalTrackedSeconds = totalStudySeconds + totalActivitySeconds;
+  const untrackedSeconds =
+    range === 'today' ? Math.max(0, 86_400 - totalTrackedSeconds) : 0;
+
+  const rawItems: Array<
+    Omit<DayAuditItem, 'percentageOfTracked' | 'percentageOfDay'>
+  > = [];
+
+  if (totalStudySeconds > 0) {
+    rawItems.push({
+      key: 'study',
+      label: 'Focused Study',
+      color: '#f43f5e',
+      activityType: 'study',
+      seconds: totalStudySeconds,
+    });
+  }
+
+  for (const group of activityGroups.values()) {
+    rawItems.push({
+      key: group.key,
+      label: group.label,
+      color: group.color,
+      activityType: 'activity',
+      activityCategory: group.activityCategory,
+      seconds: group.seconds,
+    });
+  }
+
+  rawItems.sort((a, b) => b.seconds - a.seconds);
+
+  const items: DayAuditItem[] = rawItems.map((item) => ({
+    ...item,
+    percentageOfTracked:
+      totalTrackedSeconds > 0
+        ? Math.round((item.seconds / totalTrackedSeconds) * 100)
+        : 0,
+    percentageOfDay:
+      range === 'today' ? Math.round((item.seconds / 86_400) * 100) : 0,
+  }));
+
+  return {
+    totalStudySeconds,
+    totalActivitySeconds,
+    totalTrackedSeconds,
+    untrackedSeconds,
+    items,
+  };
 }
 
 function formatHourShort(hour24: number): string {
@@ -375,6 +578,7 @@ export function computePeakHours({
   const hourTotalsMs = Array.from({ length: 24 }, () => 0);
 
   for (const session of sessions) {
+    if (!isStudySession(session)) continue;
     if (!isLogicalDateInRange(session.logicalDate, logicalDate, range)) {
       continue;
     }
@@ -485,7 +689,10 @@ export function computeDDayProgress({
   }
 
   const loggedSessionSeconds = sessions.reduce(
-    (sum, session) => sum + Math.max(0, session.durationSeconds),
+    (sum, session) =>
+      isStudySession(session)
+        ? sum + Math.max(0, session.durationSeconds)
+        : sum,
     0,
   );
   const liveSeconds = Math.floor(
@@ -493,26 +700,28 @@ export function computeDDayProgress({
   );
   const loggedHours = (loggedSessionSeconds + liveSeconds) / 3600;
   const targetHours = Math.max(0, dDayGoal.targetStudyHours);
-  const remainingHours = Math.max(0, targetHours - loggedHours);
-  const progressRatio = targetHours > 0 ? loggedHours / targetHours : 0;
+  const hasStudyTarget = targetHours > 0;
+  const remainingHours = hasStudyTarget ? Math.max(0, targetHours - loggedHours) : 0;
+  const progressRatio = hasStudyTarget ? loggedHours / targetHours : 0;
   const clampedRatio = clampUnitRatio(progressRatio);
-  const percentage = Math.round(progressRatio * 100);
+  const percentage = hasStudyTarget ? Math.round(progressRatio * 100) : 0;
 
   const divisorDays = daysRemaining > 0 ? daysRemaining : 1;
   const requiredDailyHours =
-    remainingHours > 0 ? remainingHours / divisorDays : 0;
+    hasStudyTarget && remainingHours > 0 ? remainingHours / divisorDays : 0;
 
   return {
     goal: dDayGoal,
     daysRemaining,
     badgeText,
+    hasStudyTarget,
     loggedHours,
     remainingHours,
     progressRatio,
     clampedRatio,
     percentage,
     requiredDailyHours,
-    isCompleted: targetHours > 0 && remainingHours <= 0,
-    isOverdue: daysRemaining < 0 && remainingHours > 0,
+    isCompleted: hasStudyTarget && remainingHours <= 0,
+    isOverdue: hasStudyTarget && daysRemaining < 0 && remainingHours > 0,
   };
 }

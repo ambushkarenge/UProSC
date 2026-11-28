@@ -218,6 +218,7 @@ function findEntityInCollections(
         id: 'settings',
         dailyStudyGoalMinutes: collections.dailyStudyGoalMinutes,
         soundEnabled: collections.soundEnabled,
+        lastSelectedSubjectId: collections.lastSelectedSubjectId ?? null,
         updatedAt: collections.settingsUpdatedAt,
       };
       return {
@@ -309,18 +310,36 @@ function findEntityInCollections(
       break;
     }
     case 'dday': {
-      const found = collections.dDayGoal;
+      const found =
+        collections.dDayGoals.find((item) => item.id === entityId) ??
+        (entityId === 'dday'
+          ? collections.dDayGoals.find((item) => item.id === 'dday-primary')
+          : undefined);
+      const effectiveTombstone =
+        tombstone ??
+        (entityId === 'dday'
+          ? collections.tombstones[makeEntityKey('dday', 'dday-primary')]
+          : undefined);
       if (found) {
-        const updatedAt = found.updatedAt ?? collections.dDayUpdatedAt ?? 0;
-        if (!tombstone || updatedAt >= tombstone.deletedAt) {
+        const updatedAt = found.updatedAt ?? 0;
+        if (!effectiveTombstone || updatedAt >= effectiveTombstone.deletedAt) {
           return {
             entityType: 'dday',
-            entityId: 'dday',
+            entityId: found.id,
             data: { ...found, updatedAt },
             updatedAt,
             deletedAt: null,
           };
         }
+      }
+      if (effectiveTombstone) {
+        return {
+          entityType: 'dday',
+          entityId,
+          data: null,
+          updatedAt: effectiveTombstone.deletedAt,
+          deletedAt: effectiveTombstone.deletedAt,
+        };
       }
       break;
     }
@@ -409,8 +428,8 @@ export function collectAllDirtyRefs(
   for (const h of collections.habits) {
     mark('habit', h.id, h.updatedAt ?? h.createdAt ?? nowMs);
   }
-  if (collections.dDayGoal) {
-    mark('dday', 'dday', collections.dDayGoal.updatedAt ?? collections.dDayUpdatedAt ?? nowMs);
+  for (const goal of collections.dDayGoals) {
+    mark('dday', goal.id, goal.updatedAt ?? nowMs);
   }
   if (collections.activeTimerUpdatedAt > 0) {
     mark('activeTimer', 'activeTimer', collections.activeTimerUpdatedAt);
@@ -452,6 +471,7 @@ export function applyRemoteEnvelopesToCollections(
     tasks: collections.tasks.slice(),
     multiDayPlans: collections.multiDayPlans.slice(),
     habits: collections.habits.slice(),
+    dDayGoals: collections.dDayGoals.slice(),
     tombstones: { ...collections.tombstones },
     dirtyEntities: { ...collections.dirtyEntities },
   };
@@ -487,6 +507,9 @@ export function applyRemoteEnvelopesToCollections(
           const settings = merged.data as UserSettingsData;
           next.dailyStudyGoalMinutes = settings.dailyStudyGoalMinutes;
           next.soundEnabled = settings.soundEnabled;
+          if ('lastSelectedSubjectId' in settings) {
+            next.lastSelectedSubjectId = settings.lastSelectedSubjectId ?? null;
+          }
           next.settingsUpdatedAt = merged.updatedAt;
         }
         break;
@@ -527,12 +550,33 @@ export function applyRemoteEnvelopesToCollections(
         break;
       }
       case 'dday': {
-        if (deleted || !merged.data) {
-          next.dDayGoal = null;
-          next.dDayUpdatedAt = merged.deletedAt ?? merged.updatedAt;
+        const incomingGoal = merged.data as DDayGoal | null;
+        const effectiveId =
+          remote.entityId === 'dday'
+            ? incomingGoal?.id || 'dday-primary'
+            : remote.entityId;
+        if (deleted || !incomingGoal) {
+          next.dDayGoals = removeById(next.dDayGoals, effectiveId);
+          if (remote.entityId === 'dday') {
+            next.tombstones[makeEntityKey('dday', effectiveId)] = {
+              entityType: 'dday',
+              entityId: effectiveId,
+              deletedAt: merged.deletedAt ?? merged.updatedAt,
+            };
+          }
         } else {
-          next.dDayGoal = merged.data as DDayGoal;
-          next.dDayUpdatedAt = merged.updatedAt;
+          const rawHours = Number(incomingGoal.targetStudyHours);
+          const normalizedGoal: DDayGoal = {
+            ...incomingGoal,
+            id: effectiveId,
+            targetStudyHours:
+              Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : 0,
+            updatedAt: merged.updatedAt,
+          };
+          next.dDayGoals = upsertById(next.dDayGoals, normalizedGoal);
+          if (remote.entityId === 'dday') {
+            delete next.tombstones[makeEntityKey('dday', effectiveId)];
+          }
         }
         break;
       }
@@ -544,6 +588,20 @@ export function applyRemoteEnvelopesToCollections(
         break;
       }
     }
+  }
+
+  if (
+    next.activeTimer.status === 'idle' &&
+    next.activeTimer.subjectId === null &&
+    next.lastSelectedSubjectId &&
+    next.subjects.some(
+      (s) => s.id === next.lastSelectedSubjectId && !s.archived,
+    )
+  ) {
+    next.activeTimer = {
+      ...next.activeTimer,
+      subjectId: next.lastSelectedSubjectId,
+    };
   }
 
   return next;

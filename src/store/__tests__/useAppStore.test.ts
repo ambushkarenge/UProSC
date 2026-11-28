@@ -159,14 +159,125 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
       useAppStore.getState().tombstones[`session:${created[0].id}`],
     ).toBeDefined();
 
+    // Historical sessions retain subjectName/subjectColor snapshots even after subject deletion
+    const created2 = store.logStudySession(subj.id, end - 900_000, end);
+    expect(created2[0].subjectName).toBe('Quantum Physics');
+    expect(created2[0].subjectColor).toBe('#f43f5e');
+
     store.deleteSubject(subj.id);
     expect(useAppStore.getState().subjects).toHaveLength(0);
+    expect(useAppStore.getState().sessions).toHaveLength(1);
+    expect(useAppStore.getState().sessions[0].subjectName).toBe('Quantum Physics');
     expect(
       useAppStore.getState().tombstones[`subject:${subj.id}`],
     ).toBeDefined();
 
     store.setSoundEnabled(false);
     expect(useAppStore.getState().soundEnabled).toBe(false);
+  });
+
+  it('supports multiple D-Day goals (including 0h milestones), lastSelectedSubjectId, and 5:00 AM Day-Audit splits', async () => {
+    const store = useAppStore.getState();
+    const g1 = store.addDDayGoal({
+      title: 'Gate Exam',
+      targetDate: '2026-12-20',
+      targetStudyHours: 120,
+    });
+    const g2 = store.addDDayGoal({
+      title: 'Convocation',
+      targetDate: '2026-12-25',
+      targetStudyHours: 0,
+    });
+
+    expect(useAppStore.getState().dDayGoals).toHaveLength(2);
+    expect(useAppStore.getState().dirtyEntities[`dday:${g1.id}`]).toBeDefined();
+    expect(useAppStore.getState().dirtyEntities[`dday:${g2.id}`]).toBeDefined();
+
+    store.updateDDayGoal(g2.id, { targetStudyHours: 0, title: 'Graduation' });
+    expect(
+      useAppStore.getState().dDayGoals.find((g) => g.id === g2.id)?.title,
+    ).toBe('Graduation');
+
+    store.deleteDDayGoal(g1.id);
+    expect(useAppStore.getState().dDayGoals).toHaveLength(1);
+    expect(useAppStore.getState().tombstones[`dday:${g1.id}`]).toBeDefined();
+
+    // Persist lastSelectedSubjectId & verify overnight Sleep splits cleanly at 5:00 AM
+    const subj = store.addSubject({
+      name: 'Algorithms',
+      color: '#0ea5e9',
+      dailyGoalMinutes: 60,
+    });
+    store.setLastSelectedSubjectId(subj.id);
+    expect(useAppStore.getState().lastSelectedSubjectId).toBe(subj.id);
+
+    const sleepStart = new Date(2026, 10, 26, 23, 0, 0).getTime();
+    const sleepEnd = new Date(2026, 10, 27, 7, 0, 0).getTime();
+    const sleepSegs = store.logManualActivity({
+      category: 'sleep',
+      label: 'Sleep',
+      color: '#6366f1',
+      startTime: sleepStart,
+      endTime: sleepEnd,
+    });
+
+    expect(sleepSegs).toHaveLength(2);
+    expect(sleepSegs.map((s) => [s.logicalDate, s.durationSeconds])).toEqual([
+      ['2026-11-26', 6 * 3600],
+      ['2026-11-27', 2 * 3600],
+    ]);
+    expect(sleepSegs.every((s) => s.activityType === 'activity')).toBe(true);
+  });
+
+  it('migrates legacy single dDayGoal records into dDayGoals[] cleanly', async () => {
+    const legacyEnvelope = {
+      state: {
+        activeUserId: DEFAULT_LOCAL_USER_ID,
+        dailyStudyGoalMinutes: 120,
+        soundEnabled: true,
+        subjects: [],
+        sessions: [],
+        tasks: [],
+        multiDayPlans: [],
+        habits: [],
+        dDayGoal: {
+          id: 'dday-primary',
+          title: 'Legacy Exam',
+          targetDate: '2026-12-15',
+          targetStudyHours: 80,
+          updatedAt: 123456,
+        },
+        dDayUpdatedAt: 123456,
+        activeTimer: {
+          subjectId: null,
+          mode: 'stopwatch',
+          status: 'idle',
+          segmentStartTime: null,
+          accumulatedMs: 0,
+          sessionStartTime: null,
+        },
+        activeTimerUpdatedAt: 0,
+        stateUpdatedAt: 123456,
+        tombstones: {},
+        dirtyEntities: {},
+      },
+      version: 2,
+    };
+
+    await idbStorage.setItem(
+      getUserStoreStorageKey(DEFAULT_LOCAL_USER_ID),
+      JSON.stringify(legacyEnvelope),
+    );
+    await hydrateStoreForUser(DEFAULT_LOCAL_USER_ID);
+
+    expect(useAppStore.getState().dDayGoals).toEqual([
+      expect.objectContaining({
+        id: 'dday-primary',
+        title: 'Legacy Exam',
+        targetDate: '2026-12-15',
+        targetStudyHours: 80,
+      }),
+    ]);
   });
 
   it('strictly isolates subjects, sessions, tasks, habits, D-Day, settings, and active timers per user', async () => {
@@ -181,7 +292,8 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
       .getState()
       .logStudySession(user1Subject.id, end - 3600_000, end);
     useAppStore.getState().setDailyStudyGoalMinutes(240);
-    useAppStore.getState().setDDayGoal({
+    useAppStore.getState().setLastSelectedSubjectId(user1Subject.id);
+    useAppStore.getState().addDDayGoal({
       id: 'dday-1',
       title: 'MCAT',
       targetDate: '2026-12-20',
@@ -204,7 +316,8 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
     expect(useAppStore.getState().activeUserId).toBe(profileB.id);
     expect(useAppStore.getState().subjects).toEqual([]);
     expect(useAppStore.getState().sessions).toEqual([]);
-    expect(useAppStore.getState().dDayGoal).toBeNull();
+    expect(useAppStore.getState().dDayGoals).toEqual([]);
+    expect(useAppStore.getState().lastSelectedSubjectId).toBeNull();
     expect(useAppStore.getState().dailyStudyGoalMinutes).toBe(
       DEFAULT_DAILY_STUDY_GOAL_MINUTES,
     );
@@ -226,7 +339,8 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
     ]);
     expect(useAppStore.getState().sessions).toHaveLength(1);
     expect(useAppStore.getState().dailyStudyGoalMinutes).toBe(240);
-    expect(useAppStore.getState().dDayGoal?.title).toBe('MCAT');
+    expect(useAppStore.getState().lastSelectedSubjectId).toBe(user1Subject.id);
+    expect(useAppStore.getState().dDayGoals[0]?.title).toBe('MCAT');
     expect(useAppStore.getState().activeTimer.status).toBe('running');
 
     // Switch back to User 2 -> User 2's data is intact and isolated

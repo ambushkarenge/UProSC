@@ -291,18 +291,18 @@ export function AppHeader() {
 
   return (
     <>
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
-      <div className="relative mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
+      <div className="relative mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5">
         {/* Brand Identity */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
           <img
             src="/icons/icon.svg"
             alt=""
-            className="h-9 w-9 rounded-xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
+            className="h-8 w-8 rounded-xl shadow-sm ring-1 ring-slate-200 sm:h-9 sm:w-9 dark:ring-slate-800"
           />
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
                 UProSC
               </span>
               <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 sm:inline-block dark:bg-slate-800 dark:text-slate-300">
@@ -310,7 +310,7 @@ export function AppHeader() {
               </span>
             </div>
             <p
-              className="text-[11px] text-slate-500 sm:text-xs dark:text-slate-400"
+              className="truncate text-[11px] text-slate-500 sm:text-xs dark:text-slate-400"
               title={`Logical study day (5:00 AM rollover): ${logicalDate}`}
             >
               <span className="hidden sm:inline">5:00 AM Day · </span>
@@ -324,7 +324,7 @@ export function AppHeader() {
           ref={ringsContainerRef}
           onMouseEnter={handleRingsMouseEnter}
           onMouseLeave={handleRingsMouseLeave}
-          className="flex items-center"
+          className="flex shrink-0 items-center"
         >
           <button
             type="button"
@@ -335,7 +335,7 @@ export function AppHeader() {
             aria-label="Daily activity rings summary"
             aria-expanded={ringsOpen}
             aria-controls="rings-breakdown-popover"
-            className={`flex select-none items-center gap-3 rounded-2xl border px-3 py-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-[0.98] ${
+            className={`flex select-none items-center gap-2 rounded-2xl border px-2.5 py-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-[0.98] sm:gap-3 sm:px-3 ${
               ringsOpen
                 ? 'border-sky-300 bg-white shadow-sm dark:border-sky-700 dark:bg-slate-900'
                 : 'border-slate-200/80 bg-slate-100/75 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900'
@@ -378,7 +378,7 @@ export function AppHeader() {
               id="rings-breakdown-popover"
               role="dialog"
               aria-label="Daily activity rings breakdown"
-              className="absolute left-1/2 top-full z-40 mt-2 w-[min(23rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
+              className="absolute left-1/2 top-full z-50 mt-2 w-[min(23rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -558,7 +558,7 @@ export function AppHeader() {
               <div
                 role="dialog"
                 aria-label="Sub-App Launcher preview"
-                className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
+                className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">

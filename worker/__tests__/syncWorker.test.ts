@@ -542,4 +542,139 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
     );
     expect(mismatchRes.status).toBe(409);
   });
+
+  it('syncs multiple D-Day goals per ID (preserving 0h milestones), Day-Audit activities, and session subject snapshots', async () => {
+    const { db } = createMockD1();
+    const env: WorkerEnv = { DB: db };
+
+    const reg = await worker.fetch(
+      new Request('https://uprosc.example/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'audit_user', password: 'password123' }),
+      }),
+      env,
+    );
+    const cookie = extractCookieValue(reg.headers.get('Set-Cookie'));
+    const user = ((await reg.json()) as { user: { id: string } }).user;
+
+    const pushRes = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: 0,
+          changes: [
+            {
+              entityType: 'dday',
+              entityId: 'dday-study',
+              updatedAt: 1000,
+              deletedAt: null,
+              data: {
+                id: 'dday-study',
+                title: 'Boards',
+                targetDate: '2026-12-15',
+                targetStudyHours: 80,
+                updatedAt: 1000,
+              },
+            },
+            {
+              entityType: 'dday',
+              entityId: 'dday-dateonly',
+              updatedAt: 1100,
+              deletedAt: null,
+              data: {
+                id: 'dday-dateonly',
+                title: 'Exam Day',
+                targetDate: '2026-12-20',
+                targetStudyHours: 0,
+                updatedAt: 1100,
+              },
+            },
+            {
+              entityType: 'session',
+              entityId: 'sess-snapshot',
+              updatedAt: 1200,
+              deletedAt: null,
+              data: {
+                id: 'sess-snapshot',
+                subjectId: 'deleted-subj',
+                subjectName: 'Organic Chem',
+                subjectColor: '#10b981',
+                activityType: 'study',
+                source: 'timer',
+                startTime: 1000,
+                endTime: 3601000,
+                durationSeconds: 3600,
+                logicalDate: '2026-11-29',
+                updatedAt: 1200,
+              },
+            },
+            {
+              entityType: 'session',
+              entityId: 'sess-sleep',
+              updatedAt: 1300,
+              deletedAt: null,
+              data: {
+                id: 'sess-sleep',
+                subjectId: 'activity:sleep',
+                activityType: 'activity',
+                activityCategory: 'sleep',
+                activityLabel: 'Sleep',
+                activityColor: '#6366f1',
+                source: 'manual',
+                startTime: 4000000,
+                endTime: 25600000,
+                durationSeconds: 21600,
+                logicalDate: '2026-11-29',
+                updatedAt: 1300,
+              },
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(pushRes.status).toBe(200);
+
+    // Pull on fresh device -> all multi-goal D-Days (including 0h), snapshots, and activities intact
+    const pullRes = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({ sinceRevision: 0, changes: [] }),
+      }),
+      env,
+    );
+    expect(pullRes.status).toBe(200);
+    const pullBody = (await pullRes.json()) as {
+      entities: Array<{
+        entityType: string;
+        entityId: string;
+        data: Record<string, unknown> | null;
+      }>;
+    };
+
+    const dateOnlyGoal = pullBody.entities.find(
+      (e) => e.entityType === 'dday' && e.entityId === 'dday-dateonly',
+    );
+    expect(dateOnlyGoal?.data?.targetStudyHours).toBe(0);
+
+    const snapshotSess = pullBody.entities.find(
+      (e) => e.entityId === 'sess-snapshot',
+    );
+    expect(snapshotSess?.data?.subjectName).toBe('Organic Chem');
+
+    const sleepSess = pullBody.entities.find((e) => e.entityId === 'sess-sleep');
+    expect(sleepSess?.data?.activityType).toBe('activity');
+    expect(sleepSess?.data?.activityLabel).toBe('Sleep');
+  });
 });

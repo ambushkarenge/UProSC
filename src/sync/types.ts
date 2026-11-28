@@ -77,14 +77,14 @@ export interface SyncPushPullResponseDTO {
 export interface MergeableAppCollections {
   dailyStudyGoalMinutes: number;
   soundEnabled: boolean;
+  lastSelectedSubjectId: string | null;
   settingsUpdatedAt: number;
   subjects: Subject[];
   sessions: StudySession[];
   tasks: TodoTask[];
   multiDayPlans: MultiDayTaskPlan[];
   habits: Habit[];
-  dDayGoal: DDayGoal | null;
-  dDayUpdatedAt: number;
+  dDayGoals: DDayGoal[];
   activeTimer: ActiveTimerState;
   activeTimerUpdatedAt: number;
   tombstones: Record<string, SyncTombstone>;

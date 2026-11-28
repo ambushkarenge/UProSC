@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
+  CalendarClock,
   Check,
   Clock,
   Hourglass,
   Maximize2,
   Pause,
   Play,
+  PlusCircle,
   RotateCcw,
   Sparkles,
   Timer as TimerIcon,
@@ -13,6 +16,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { ModalDialog } from '../../components/ModalDialog';
 import {
   COUNTDOWN_PRESET_MINUTES,
   MAX_COUNTDOWN_MINUTES,
@@ -25,6 +29,8 @@ import {
   formatLogicalDateShort,
   getLogicalStudyDate,
 } from '../../utils/date';
+import { computeDDayProgress } from '../../utils/focusAnalytics';
+import { parseNumericDraft } from '../../utils/numberInput';
 import {
   calculateDailyProductivity,
   getActiveTimerSecondsForLogicalDate,
@@ -33,17 +39,25 @@ import { BehavioralCompanion } from './BehavioralCompanion';
 import { DDayTracker } from './DDayTracker';
 import { FocusAnalytics } from './FocusAnalytics';
 import { FullScreenClock } from './FullScreenClock';
+import { ManualLogModal } from './ManualLogModal';
 import { SubjectManager } from './SubjectManager';
 
+const COUNTDOWN_RANGE_ERROR = `Enter ${MIN_COUNTDOWN_MINUTES}–${MAX_COUNTDOWN_MINUTES} minutes.`;
+
 /**
- * Tab 1: Focus Timer, Subject Manager, D-Day Tracker, Behavioral Companion,
- * Full-Screen Wake Lock Clock, and SVG Focus Analytics.
+ * Tab 1 (Timer-First Main Screen):
+ * Focus Timer, Subject Quick-Start & Manager, Behavioral Companion, Full-Screen Wake Lock Clock,
+ * plus non-interrupting modal triggers for Goals, Analytics / Day Audit, and Manual Log.
  */
 export function TimerTab() {
   const subjects = useAppStore((state) => state.subjects);
   const sessions = useAppStore((state) => state.sessions);
   const tasks = useAppStore((state) => state.tasks);
   const habits = useAppStore((state) => state.habits);
+  const dDayGoals = useAppStore((state) => state.dDayGoals);
+  const lastSelectedSubjectId = useAppStore(
+    (state) => state.lastSelectedSubjectId,
+  );
   const dailyStudyGoalMinutes = useAppStore(
     (state) => state.dailyStudyGoalMinutes,
   );
@@ -52,6 +66,10 @@ export function TimerTab() {
 
   const timer = useTimestampTimer();
   const [fullScreenOpen, setFullScreenOpen] = useState(false);
+  const [goalsModalOpen, setGoalsModalOpen] = useState(false);
+  const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
+  const [manualLogOpen, setManualLogOpen] = useState(false);
+  const [manualLogBanner, setManualLogBanner] = useState<string | null>(null);
 
   const {
     activeTimer,
@@ -61,6 +79,16 @@ export function TimerTab() {
     progressRatio,
     completionNotice,
   } = timer;
+
+  const [countdownDraft, setCountdownDraft] = useState(() =>
+    String(countdownMinutes),
+  );
+  const [countdownError, setCountdownError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCountdownDraft(String(countdownMinutes));
+    setCountdownError(null);
+  }, [countdownMinutes]);
 
   const logicalDate = getLogicalStudyDate(nowMs);
   const activeSubjects = useMemo(
@@ -100,15 +128,62 @@ export function TimerTab() {
     ],
   );
 
+  const nearestDDayBadge = useMemo(() => {
+    if (dDayGoals.length === 0) return null;
+    const sorted = dDayGoals
+      .slice()
+      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+    return computeDDayProgress({
+      logicalDate,
+      dDayGoal: sorted[0],
+      sessions,
+      activeTimer,
+      nowMs,
+    }).badgeText;
+  }, [activeTimer, dDayGoals, logicalDate, nowMs, sessions]);
+
   const isIdle = activeTimer.status === 'idle';
   const isRunning = activeTimer.status === 'running';
   const isPaused = activeTimer.status === 'paused';
+
+  const validateCountdownDraft = (draft: string) =>
+    parseNumericDraft(draft, {
+      min: MIN_COUNTDOWN_MINUTES,
+      max: MAX_COUNTDOWN_MINUTES,
+      integer: true,
+      rangeError: COUNTDOWN_RANGE_ERROR,
+    });
+
+  const handleStartWithValidation = (overrideSubjectId?: string | null) => {
+    if (activeTimer.mode === 'countdown') {
+      const check = validateCountdownDraft(countdownDraft);
+      if (!check.ok) {
+        setCountdownError(check.error);
+        return;
+      }
+      setCountdownError(null);
+      timer.start({
+        ...(overrideSubjectId !== undefined
+          ? { subjectId: overrideSubjectId }
+          : {}),
+        countdownMinutes: check.value,
+      });
+      return;
+    }
+
+    timer.start(
+      overrideSubjectId !== undefined ? { subjectId: overrideSubjectId } : undefined,
+    );
+  };
 
   const openFullScreen = () => {
     setFullScreenOpen(true);
     try {
       const rootEl = document.documentElement;
-      if (typeof rootEl.requestFullscreen === 'function' && !document.fullscreenElement) {
+      if (
+        typeof rootEl.requestFullscreen === 'function' &&
+        !document.fullscreenElement
+      ) {
         void rootEl.requestFullscreen().catch(() => {});
       }
     } catch {
@@ -119,7 +194,10 @@ export function TimerTab() {
   const closeFullScreen = () => {
     setFullScreenOpen(false);
     try {
-      if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      if (
+        document.fullscreenElement &&
+        typeof document.exitFullscreen === 'function'
+      ) {
         void document.exitFullscreen().catch(() => {});
       }
     } catch {
@@ -129,7 +207,11 @@ export function TimerTab() {
 
   const handleQuickSprint = (minutes: number) => {
     const fallbackSubjectId =
-      activeTimer.subjectId ?? activeSubjects[0]?.id ?? null;
+      activeTimer.subjectId ??
+      lastSelectedSubjectId ??
+      activeSubjects[0]?.id ??
+      null;
+    setCountdownError(null);
     timer.start({
       subjectId: fallbackSubjectId,
       mode: 'countdown',
@@ -144,39 +226,83 @@ export function TimerTab() {
 
   return (
     <div className="space-y-4">
-      {/* Workspace Header Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+      {/* Compact Workspace Strip + Modal/Drawer Triggers */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-500/20 dark:text-rose-300">
-            <TimerIcon className="h-3 w-3" aria-hidden="true" />
-            Timer Workspace
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-500/20 dark:text-rose-300">
+              <TimerIcon className="h-3 w-3" aria-hidden="true" />
+              Timer Workspace
+            </span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              Study Day: {formatLogicalDateShort(logicalDate)}
+            </span>
+            <span
+              data-testid="timer-status-pill"
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                isRunning
+                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  : isPaused
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {isRunning ? 'Focusing' : isPaused ? 'Paused' : 'Ready'}
+            </span>
+          </div>
           <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-            Focus Timer &amp; Study Analytics
+            Focus Timer
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            Study Day: {formatLogicalDateShort(logicalDate)}
-          </span>
-          <span
-            data-testid="timer-status-pill"
-            className={`rounded-full px-3 py-1 font-semibold ${
-              isRunning
-                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                : isPaused
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-            }`}
+        {/* Non-interrupting modal triggers */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setGoalsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            {isRunning ? 'Focusing' : isPaused ? 'Paused' : 'Ready'}
-          </span>
+            <CalendarClock
+              className="h-3.5 w-3.5 text-amber-500"
+              aria-hidden="true"
+            />
+            <span>Goals</span>
+            {nearestDDayBadge && (
+              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                {nearestDDayBadge}
+                {dDayGoals.length > 1 ? ` · ${dDayGoals.length}` : ''}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAnalyticsModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <BarChart3
+              className="h-3.5 w-3.5 text-sky-500"
+              aria-hidden="true"
+            />
+            <span>Analytics / Day Audit</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setManualLogOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <PlusCircle
+              className="h-3.5 w-3.5 text-indigo-500"
+              aria-hidden="true"
+            />
+            <span>Manual Log</span>
+          </button>
         </div>
       </div>
 
-      {/* Completion Notification Banner */}
-      {completionNotice && (
+      {/* Completion or Manual Log Banner */}
+      {(completionNotice || manualLogBanner) && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300/90 bg-emerald-50 px-4 py-3 text-xs text-emerald-950 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
@@ -186,14 +312,19 @@ export function TimerTab() {
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <p className="font-semibold">
-              {completionNotice.goalJustReached
-                ? `Goal hit! Logged ${formatDurationCompact(completionNotice.durationSeconds)} to ${noticeSubjectName} — Ring 1 closed!`
-                : `Saved ${formatDurationCompact(completionNotice.durationSeconds)} focus session to ${noticeSubjectName}.`}
+              {completionNotice
+                ? completionNotice.goalJustReached
+                  ? `Goal hit! Logged ${formatDurationCompact(completionNotice.durationSeconds)} to ${noticeSubjectName} — Ring 1 closed!`
+                  : `Saved ${formatDurationCompact(completionNotice.durationSeconds)} focus session to ${noticeSubjectName}.`
+                : manualLogBanner}
             </p>
           </div>
           <button
             type="button"
-            onClick={timer.dismissCompletionNotice}
+            onClick={() => {
+              timer.dismissCompletionNotice();
+              setManualLogBanner(null);
+            }}
             aria-label="Dismiss completion message"
             className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-200/60 dark:text-emerald-300 dark:hover:bg-emerald-900"
           >
@@ -202,11 +333,10 @@ export function TimerTab() {
         </div>
       )}
 
-      {/* Main Two-Column Responsive Grid */}
+      {/* Clean Timer + Subjects Layout */}
       <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        {/* Primary Focus Column */}
+        {/* Primary Focus Timer + Companion Column */}
         <div className="min-w-0 space-y-4 lg:col-span-7">
-          {/* Hero Timer Card */}
           <section
             aria-label="Focus timer"
             className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900/70"
@@ -221,7 +351,10 @@ export function TimerTab() {
                 <button
                   type="button"
                   disabled={!isIdle}
-                  onClick={() => timer.setMode('stopwatch')}
+                  onClick={() => {
+                    setCountdownError(null);
+                    timer.setMode('stopwatch');
+                  }}
                   aria-pressed={activeTimer.mode === 'stopwatch'}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
                     activeTimer.mode === 'stopwatch'
@@ -253,7 +386,9 @@ export function TimerTab() {
                   type="button"
                   onClick={() => setSoundEnabled(!soundEnabled)}
                   aria-label={
-                    soundEnabled ? 'Mute completion chime' : 'Unmute completion chime'
+                    soundEnabled
+                      ? 'Mute completion chime'
+                      : 'Unmute completion chime'
                   }
                   aria-pressed={soundEnabled}
                   className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -278,42 +413,66 @@ export function TimerTab() {
 
             {/* Countdown Presets & Custom Block Duration */}
             {activeTimer.mode === 'countdown' && (
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {COUNTDOWN_PRESET_MINUTES.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={!isIdle}
-                    onClick={() => timer.setCountdownMinutes(preset)}
-                    className={`rounded-xl px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
-                      countdownMinutes === preset
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {preset}m
-                  </button>
-                ))}
+              <div className="mt-4 flex flex-col items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {COUNTDOWN_PRESET_MINUTES.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={!isIdle}
+                      onClick={() => {
+                        setCountdownDraft(String(preset));
+                        setCountdownError(null);
+                        timer.setCountdownMinutes(preset);
+                      }}
+                      className={`rounded-xl px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                        countdownMinutes === preset && !countdownError
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {preset}m
+                    </button>
+                  ))}
 
-                <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                  <span>Custom</span>
-                  <input
-                    type="number"
-                    aria-label="Custom countdown minutes"
-                    disabled={!isIdle}
-                    min={MIN_COUNTDOWN_MINUTES}
-                    max={MAX_COUNTDOWN_MINUTES}
-                    value={countdownMinutes}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (Number.isFinite(val) && val >= 1) {
-                        timer.setCountdownMinutes(val);
-                      }
-                    }}
-                    className="w-12 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-slate-900 focus:border-rose-500 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                  />
-                  <span>m</span>
-                </label>
+                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                    <span>Custom</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="Custom countdown minutes"
+                      aria-invalid={Boolean(countdownError)}
+                      disabled={!isIdle}
+                      min={MIN_COUNTDOWN_MINUTES}
+                      max={MAX_COUNTDOWN_MINUTES}
+                      value={countdownDraft}
+                      onChange={(e) => {
+                        const nextDraft = e.target.value;
+                        setCountdownDraft(nextDraft);
+                        const check = validateCountdownDraft(nextDraft);
+                        if (check.ok) {
+                          setCountdownError(null);
+                          timer.setCountdownMinutes(check.value);
+                        }
+                      }}
+                      onBlur={() => {
+                        const check = validateCountdownDraft(countdownDraft);
+                        setCountdownError(check.ok ? null : check.error);
+                      }}
+                      className="w-12 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-slate-900 focus:border-rose-500 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                    <span>m</span>
+                  </label>
+                </div>
+
+                {countdownError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                  >
+                    {countdownError}
+                  </p>
+                )}
               </div>
             )}
 
@@ -386,7 +545,7 @@ export function TimerTab() {
               {isIdle && (
                 <button
                   type="button"
-                  onClick={() => timer.start()}
+                  onClick={() => handleStartWithValidation()}
                   className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-500 active:scale-[0.98]"
                 >
                   <Play className="h-4 w-4" aria-hidden="true" />
@@ -440,31 +599,74 @@ export function TimerTab() {
             </div>
           </section>
 
-          {/* Behavioral Companion */}
           <BehavioralCompanion
             logicalDate={logicalDate}
             nowMs={nowMs}
             isTimerRunning={isRunning}
             onQuickSprint={handleQuickSprint}
           />
+        </div>
 
-          {/* Subject Manager */}
+        {/* Subjects Column */}
+        <div className="min-w-0 lg:col-span-5">
           <SubjectManager
             selectedSubjectId={activeTimer.subjectId}
             onSelectSubject={timer.selectSubject}
+            onStartSubject={(subjectId) => handleStartWithValidation(subjectId)}
             todayLogicalDate={logicalDate}
             liveSubjectId={activeTimer.subjectId}
             liveSecondsToday={liveSecondsToday}
             isTimerActive={!isIdle}
           />
         </div>
-
-        {/* Analytics & D-Day Column */}
-        <div className="min-w-0 space-y-4 lg:col-span-5">
-          <DDayTracker logicalDate={logicalDate} nowMs={nowMs} />
-          <FocusAnalytics logicalDate={logicalDate} nowMs={nowMs} />
-        </div>
       </div>
+
+      {/* Non-Interrupting Modals: Goals, Analytics / Day Audit, Manual Log, Full-Screen */}
+      <ModalDialog
+        isOpen={goalsModalOpen}
+        onClose={() => setGoalsModalOpen(false)}
+        ariaLabel="D-Day Goals"
+        title="D-Day Goals"
+        subtitle="Exam countdowns & cumulative study targets"
+        icon={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+          </span>
+        }
+      >
+        <DDayTracker logicalDate={logicalDate} nowMs={nowMs} embedded />
+      </ModalDialog>
+
+      <ModalDialog
+        isOpen={analyticsModalOpen}
+        onClose={() => setAnalyticsModalOpen(false)}
+        ariaLabel="Focus and Day-Audit Analytics"
+        title="Focus & Day-Audit Analytics"
+        subtitle="Study share, 5:00 AM – 5:00 AM Day Audit timeline & peak focus hours"
+        maxWidthClass="max-w-2xl"
+        icon={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          </span>
+        }
+      >
+        <FocusAnalytics
+          logicalDate={logicalDate}
+          nowMs={nowMs}
+          embedded
+          onOpenManualLog={() => {
+            setAnalyticsModalOpen(false);
+            setManualLogOpen(true);
+          }}
+        />
+      </ModalDialog>
+
+      <ManualLogModal
+        isOpen={manualLogOpen}
+        onClose={() => setManualLogOpen(false)}
+        defaultSubjectId={activeTimer.subjectId ?? lastSelectedSubjectId}
+        onLogged={(msg) => setManualLogBanner(msg)}
+      />
 
       <FullScreenClock
         isOpen={fullScreenOpen}

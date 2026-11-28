@@ -30,10 +30,10 @@ The user is learning web development simultaneously while building UProSC. Follo
    - Every sub-app lives in `src/subapps/<app-name>/` and registers `{ id, name, icon, description, component }` in `src/subapps/registry.ts` without modifying the 3 core tabs.
 3. **5:00 AM Logical Study Day (`getLogicalStudyDate`):**
    - Subtract 5 hours (`5 * 3600 * 1000` ms) from the timestamp before extracting **local** `YYYY-MM-DD` (never use `.toISOString()` UTC date slicing, which shifts days in non-UTC timezones like IST `+05:30`).
-   - Sessions crossing 5:00 AM are split cleanly at the 5:00 AM boundary into two logical-day records.
-   - Apply this rule consistently across Focus Sessions, Today's To-Do tasks, Habits/Streaks/Heatmap, and Behavioral Companion warnings.
+   - Both timer-logged study sessions and manual Day-Audit activity logs crossing 5:00 AM are split cleanly at the 5:00 AM boundary into two logical-day records.
+   - Apply this rule consistently across Focus Sessions, Day-Audit logs, Today's To-Do tasks, Habits/Streaks/Heatmap, and Behavioral Companion warnings.
 4. **Rings & Productivity Score:**
-   - **Ring 1 (Focus Time):** `loggedStudyMinutesToday / dailyStudyGoalMinutes` (includes live active session progress).
+   - **Ring 1 (Focus Time):** `loggedStudyMinutesToday / dailyStudyGoalMinutes` (includes live active session progress; strictly excludes non-study Day-Audit activities such as Sleep, Gym, or Other).
    - **Ring 2 (Tasks):** `completedTasksToday / totalTasksDueToday`.
    - **Ring 3 (Habits):** `completedHabitsToday / totalActiveHabitsToday`.
    - **Zero-Item Rule:** When `totalTasksDueToday === 0` or `totalActiveHabitsToday === 0`, that ring displays `0%` (never `100%`).

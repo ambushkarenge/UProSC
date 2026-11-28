@@ -1,7 +1,7 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 3B Complete & Deployed — Ready for Phase 4** (awaiting user's explicit go-ahead to start Phase 4).  
-**Last Updated:** 2026-11-27
+**Current Status:** **Phase 3C Complete — Paused before Phase 4 (To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration)** (awaiting user's explicit go-ahead to start Phase 4).  
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -47,11 +47,18 @@
   - `src/sync/merge.ts` (shared client/server LWW, tombstones, and per-date habit `completedDateUpdatedAt` merging), `src/sync/apiClient.ts`, `src/sync/syncEngine.ts` (visibility-gated 60s poll, 3s manual `Sync Now` cooldown, `pagehide` + `keepalive` exit flush, `useSyncStatus` hook)
   - `src/components/Header/AccountSyncModal.tsx`, updated `src/components/Header/AppHeader.tsx` (compact User/Sync pill beside 9-dot launcher), `src/App.tsx` (lifecycle init/teardown), `src/hooks/useTimestampTimer.ts` (`activeUserId` switch cleanup + `pagehide` flush), `vite.config.ts` (`/api` proxy + Workbox `navigateFallbackDenylist`), `tsconfig.json` (`worker` included)
   - Tests added/updated: `src/sync/__tests__/merge.test.ts`, `src/sync/__tests__/syncEngine.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/store/__tests__/useAppStore.test.ts`, `src/components/Header/__tests__/AppHeader.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`
+- **Phase 3C Implemented Files & Features:**
+  - Fixed header/nav stacking-context overlap (`<header>` `z-40`, popovers `z-50`, `<nav>` `z-20 md:z-10`) and responsive header wrapping in `src/components/Header/AppHeader.tsx` and `src/App.tsx`
+  - Added reusable `src/components/ModalDialog.tsx`, `src/utils/numberInput.ts` (`parseNumericDraft`), and hidden `<input type="number">` spinners in `src/index.css`
+  - Streamlined `src/features/timer/TimerTab.tsx` around Timer + Subjects + Behavioral Companion + non-interrupting triggers (**Goals**, **Analytics / Day Audit**, **Manual Log**) and string-draft countdown validation
+  - Extended `src/types/domain.ts`, `src/sync/types.ts`, `src/utils/date.ts` (`formatDateTimeLocalValue`, `parseDateTimeLocalValue`, session metadata splitting), `src/store/useAppStore.ts`, `src/store/accountManager.ts`, `src/sync/merge.ts`, and `worker/sync.ts`: `lastSelectedSubjectId` persistence/restoration, `StudySession` `subjectName`/`subjectColor` snapshot preservation across archive/delete, `dDayGoals: DDayGoal[]` multi-goal migration & per-ID D1 sync, and `logManualActivity` Day-Audit records
+  - Added `src/features/timer/ManualLogModal.tsx` (Study backfill + Sleep/Gym/Other with 5:00 AM splitting), upgraded `src/features/timer/SubjectManager.tsx` (icon-only quick-start `Play` button + draft validation), `src/features/timer/DDayTracker.tsx` (multiple goals + `0h` date-only milestones), `src/features/timer/BehavioralCompanion.tsx`, `src/utils/score.ts`, `src/utils/behavioral.ts`, `src/utils/focusAnalytics.ts` (`computeDayAuditBreakdown`, `resolveSessionDisplayMeta`), and `src/features/timer/FocusAnalytics.tsx` (Day-Audit breakdown + combined 5a–5a Timeline)
+  - Tests added/updated: `src/utils/__tests__/score.test.ts`, `src/utils/__tests__/behavioral.test.ts`, `src/utils/__tests__/focusAnalytics.test.ts`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/features/timer/__tests__/TimerTab.test.tsx`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted and Next.js `.gitignore` replaced.
-- **Verified Local Toolchain & Phase 3B Checks:**
+- **Verified Local Toolchain & Phase 3C Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`62` tests across `14` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
+  - `npx vitest run` passing (`71` tests across `14` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
   - `npm run build` passing (generates `dist/manifest.webmanifest`, `dist/sw.js` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
 
 ---
@@ -81,13 +88,21 @@
   - [x] Daily timeline, subject donut, peak hours SVG analytics
   - [x] Duolingo-inspired positive celebrations & pace/streak-at-risk companion
   - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
-- [x] **Phase 3B (Immediate Priority Before Phase 4): Multi-User Profiles, Isolated Persistence & Low-Traffic Cross-Device Sync**
+- [x] **Phase 3B (Complete): Multi-User Profiles, Isolated Persistence & Low-Traffic Cross-Device Sync**
   - [x] User profile registry & per-user namespaced IndexedDB + `localStorage` active-timer mirror (zero leakage across users + legacy data migration)
   - [x] Persistent login/active-user session + `pagehide` / `visibilitychange` flush (zero data loss when closing webpage)
   - [x] Low-traffic delta sync engine (`updatedAt` + `deletedAt` tombstones, compact revision/ETag check, visibility-gated periodic sync, forced **Sync Now** with cooldown)
   - [x] Cloud sync backend & auth endpoints (**Option 1 Confirmed:** Cloudflare Worker `/api/auth/*` + `/api/sync/*` + Cloudflare D1 SQLite + `wrangler.jsonc` + D1 migrations)
   - [x] Header Account Switcher + compact Sync Status/Force-Sync controls (preserving strict 3-tab layout)
   - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android) + multi-user isolation & merge unit tests
+- [x] **Phase 3C (Complete): Study & Day-Audit Tracker Bug Fixes & UX Refinement**
+  - [x] Fix web header/nav stacking-context overlap over the 3 Rings & breakdown popover (`AppHeader.tsx` + `App.tsx`)
+  - [x] Streamline Tab 1 (`TimerTab.tsx`) to Timer + Subjects + triggers; move Goals & Analytics into non-interrupting modals/drawers
+  - [x] Subject UX: icon-only Start button per subject, persist/default to `lastSelectedSubjectId`, and snapshot subject metadata on sessions to preserve historical analytics on archive/delete
+  - [x] Number input ergonomics: hide spinners in `src/index.css`, use string draft state with inline blur/submit validation
+  - [x] Upgrade D-Day to multiple goals (`dDayGoals: DDayGoal[]`, backward-compatible sync) + support `targetStudyHours: 0` date-only milestones
+  - [x] Manual Day-Audit logging modal (Study subjects + Sleep, Gym, Other; 5:00 AM splitting; Day-Audit Timeline + breakdown strictly isolated from Study Ring 1 / Goals / Streaks)
+  - [x] Unit, sync/worker, component, and cross-platform Portrait & Landscape tests (`macOS`, `Windows`, `iOS`, `Android`) + `tsc`, `vitest`, and `build`
 - [ ] **Phase 4: To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration (Tab 2)**
   - [ ] Today's Tasks (5:00 AM boundary) + priority tags + Ring 2 sync (scoped per user & syncable)
   - [ ] One-Time & Multi-Day tasks with *"Split Evenly Across Days"* + unit tests
@@ -132,8 +147,11 @@
 - **2026-11-27 — Scope Update (Multi-User Isolation & Low-Traffic Sync Added as Immediate Priority):** Added **Phase 3B** (before Phase 4) in `AGENT.md`, `PLAN.md`, and `PROGRESS.md`, and propagated user-scoped persistence + delta-sync metadata across Phases 4–6 (`TodoTask`, `MultiDayTaskPlan`, `Habit` per-date merge, user-scoped backup/sync sub-app, and landscape header polish).
 - **2026-11-27 — Sync Backend Confirmed (Option 1):** User selected **Option 1: Cloudflare Worker API (`/api/auth/*`, `/api/sync/*`) + Cloudflare D1 (SQLite)** in `PLAN.md` and `PROGRESS.md`; paused with zero project code edits pending explicit user command to start Phase 3B.
 - **2026-11-27 — Phase 3B Implemented, Configured & Verified:** Built Cloudflare Worker API + D1 migration (`wrangler.jsonc`, `migrations/0001_multi_user_sync.sql`, `worker/*`), user-scoped IndexedDB + `localStorage` mirror persistence & legacy migration (`accountManager.ts`, `idbStorage.ts`, `useAppStore.ts`), low-traffic CRDT/LWW delta sync (`src/sync/*`), `AccountSyncModal` + header sync pill (`AppHeader.tsx`), Workbox `/api/` exclusion (`vite.config.ts`), and 14 new unit/worker/UI/cross-platform tests (`62` tests passing across `14` files). Configured `uprosc-db` (`39de7fe8-4ea0-4a34-819c-72098973e60d`) in `wrangler.jsonc` and verified deployment.
+- **2026-11-29 — Scope Update (Phase 3C Added Before Phase 4):** Added **Phase 3C: Study & Day-Audit Tracker Bug Fixes & UX Refinement** to `AGENT.md`, `PLAN.md`, and `PROGRESS.md` covering web header/nav overlap, Timer/Subject-centric Tab 1 cleanup (modal/drawer Goals & Analytics), subject icon-only quick-start, `lastSelectedSubjectId` persistence, historical session subject preservation across archive/delete, spinnerless numeric input drafts & validation, multi-goal `dDayGoals` with `0h` date-only milestones, and manual 24-hour Day-Audit logging (Sleep/Gym/Other isolated from Study Ring 1/Goals/Streaks). Paused pending user's explicit command to start.
+
+- **2026-11-29 — Phase 3C Implemented & Verified:** Fixed header/nav z-index overlap (`header` `z-40`, popovers `z-50`, `nav` `z-20 md:z-10`); added `ModalDialog` and streamlined `TimerTab` around Timer + Subjects + non-interrupting Goals / Analytics / Manual Log modals; added icon-only subject quick-start `Play`, `lastSelectedSubjectId` persistence, and `StudySession` subject metadata snapshots; hid number spinners and added string-draft validation (`parseNumericDraft`); upgraded `DDayTracker` & D1 sync to multi-goal `dDayGoals` with `0h` date-only milestones; added `ManualLogModal` & `computeDayAuditBreakdown` for 24-hour Day-Audit logging strictly isolated from Study Ring 1, D-Day hours, and Study Streaks. Verified `npx tsc --noEmit`, `npx vitest run` (`71` tests across `14` files and 3 timezones), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Wait for the user's explicit go-ahead to start **Phase 4** (`To-Do List, Multi-Day Auto-Split & Calendar / .ics Integration` in Tab 2: Today's Tasks anchored to 5:00 AM, priority tags feeding Ring 2, Multi-Day *"Split Evenly Across Days"* planner, collapsible Monthly/Weekly Calendar view with D-Day markers, RFC 5545 `.ics` export, delta-sync wiring, and cross-platform Portrait & Landscape tests).
+Wait for the user's explicit go-ahead to start **Phase 4** (`To-Do List, Multi-Day Auto-Split & Calendar / .ics Integration`).

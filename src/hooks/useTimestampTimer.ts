@@ -10,7 +10,7 @@ import type {
   TimerMode,
 } from '../types/domain';
 import { getLogicalStudyDate } from '../utils/date';
-import { getActiveTimerElapsedMs } from '../utils/score';
+import { getActiveTimerElapsedMs, isStudySession } from '../utils/score';
 import { playChime } from '../utils/sound';
 
 export const COUNTDOWN_PRESET_MINUTES = [25, 50, 90] as const;
@@ -75,6 +75,13 @@ export function useTimestampTimer() {
   const activeUserId = useAppStore((state) => state.activeUserId);
   const activeTimer = useAppStore((state) => state.activeTimer);
   const activeTimerUpdatedAt = useAppStore((state) => state.activeTimerUpdatedAt);
+  const lastSelectedSubjectId = useAppStore(
+    (state) => state.lastSelectedSubjectId,
+  );
+  const setLastSelectedSubjectId = useAppStore(
+    (state) => state.setLastSelectedSubjectId,
+  );
+  const subjects = useAppStore((state) => state.subjects);
   const setActiveTimer = useAppStore((state) => state.setActiveTimer);
   const logStudySession = useAppStore((state) => state.logStudySession);
   const soundEnabled = useAppStore((state) => state.soundEnabled);
@@ -87,6 +94,33 @@ export function useTimestampTimer() {
   const [completionNotice, setCompletionNotice] =
     useState<TimerCompletionNotice | null>(null);
   const autoCompletedSessionRef = useRef<number | null>(null);
+
+  // Restore last selected subject onto an idle unassigned timer across reloads/syncs
+  useEffect(() => {
+    if (
+      activeTimer.status !== 'idle' ||
+      activeTimer.subjectId !== null ||
+      !lastSelectedSubjectId
+    ) {
+      return;
+    }
+    const stillActive = subjects.some(
+      (subject) => subject.id === lastSelectedSubjectId && !subject.archived,
+    );
+    if (stillActive) {
+      setActiveTimer((prev) =>
+        prev.status === 'idle' && prev.subjectId === null
+          ? { ...prev, subjectId: lastSelectedSubjectId }
+          : prev,
+      );
+    }
+  }, [
+    activeTimer.status,
+    activeTimer.subjectId,
+    lastSelectedSubjectId,
+    setActiveTimer,
+    subjects,
+  ]);
 
   // Clear transient completion alerts & reset auto-complete tracking when switching users
   useEffect(() => {
@@ -190,7 +224,7 @@ export function useTimestampTimer() {
       const todayLogicalDate = getLogicalStudyDate(endTimestamp);
       const beforeTodaySeconds = sessions.reduce(
         (sum, s) =>
-          s.logicalDate === todayLogicalDate
+          isStudySession(s) && s.logicalDate === todayLogicalDate
             ? sum + Math.max(0, s.durationSeconds)
             : sum,
         0,
@@ -202,6 +236,7 @@ export function useTimestampTimer() {
           subjectId,
           interval.startTime,
           interval.endTime,
+          { source: 'timer' },
         );
         savedSessions.push(...segments);
       }
@@ -212,7 +247,9 @@ export function useTimestampTimer() {
       );
       const addedTodaySeconds = savedSessions.reduce(
         (sum, s) =>
-          s.logicalDate === todayLogicalDate ? sum + s.durationSeconds : sum,
+          isStudySession(s) && s.logicalDate === todayLogicalDate
+            ? sum + s.durationSeconds
+            : sum,
         0,
       );
 
@@ -288,11 +325,15 @@ export function useTimestampTimer() {
 
   const selectSubject = useCallback(
     (subjectId: string | null) => {
+      if (useAppStore.getState().activeTimer.status !== 'idle') {
+        return;
+      }
+      setLastSelectedSubjectId(subjectId);
       setActiveTimer((prev) =>
         prev.status === 'idle' ? { ...prev, subjectId } : prev,
       );
     },
-    [setActiveTimer],
+    [setActiveTimer, setLastSelectedSubjectId],
   );
 
   const setMode = useCallback(
@@ -339,6 +380,9 @@ export function useTimestampTimer() {
       autoCompletedSessionRef.current = null;
       setCompletionNotice(null);
       setNowMs(now);
+      if (override?.subjectId !== undefined) {
+        setLastSelectedSubjectId(override.subjectId);
+      }
 
       setActiveTimer((prev) => {
         const nextMode = override?.mode ?? prev.mode;
@@ -371,7 +415,7 @@ export function useTimestampTimer() {
         };
       }, now);
     },
-    [setActiveTimer],
+    [setActiveTimer, setLastSelectedSubjectId],
   );
 
   const pause = useCallback(() => {

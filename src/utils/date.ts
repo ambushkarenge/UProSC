@@ -1,4 +1,9 @@
-import type { LogicalDate, StudySession } from '../types/domain';
+import type {
+  ActivityCategory,
+  LogicalDate,
+  SessionActivityType,
+  StudySession,
+} from '../types/domain';
 
 /** Local hour (0-23) when a new UProSC study day begins. */
 export const STUDY_DAY_ROLLOVER_HOUR = 5;
@@ -119,17 +124,31 @@ export interface SplitSessionInput {
   subjectId: string;
   startTime: number;
   endTime: number;
+  subjectName?: string;
+  subjectColor?: string;
+  activityType?: SessionActivityType;
+  activityCategory?: ActivityCategory;
+  activityLabel?: string;
+  activityColor?: string;
+  source?: 'timer' | 'manual';
   createId?: () => string;
 }
 
 /**
- * Splits a study session cleanly at every 5:00 AM local boundary into
- * per-logical-day `StudySession` segments.
+ * Splits a study or Day-Audit session cleanly at every 5:00 AM local boundary
+ * into per-logical-day `StudySession` segments.
  */
 export function splitSessionByLogicalDay({
   subjectId,
   startTime,
   endTime,
+  subjectName,
+  subjectColor,
+  activityType,
+  activityCategory,
+  activityLabel,
+  activityColor,
+  source,
   createId = defaultCreateId,
 }: SplitSessionInput): StudySession[] {
   if (
@@ -150,14 +169,22 @@ export function splitSessionByLogicalDay({
     const durationSeconds = Math.round((segmentEnd - cursor) / 1000);
 
     if (durationSeconds > 0) {
-      segments.push({
+      const seg: StudySession = {
         id: createId(),
         subjectId,
         startTime: cursor,
         endTime: segmentEnd,
         durationSeconds,
         logicalDate,
-      });
+      };
+      if (subjectName !== undefined) seg.subjectName = subjectName;
+      if (subjectColor !== undefined) seg.subjectColor = subjectColor;
+      if (activityType !== undefined) seg.activityType = activityType;
+      if (activityCategory !== undefined) seg.activityCategory = activityCategory;
+      if (activityLabel !== undefined) seg.activityLabel = activityLabel;
+      if (activityColor !== undefined) seg.activityColor = activityColor;
+      if (source !== undefined) seg.source = source;
+      segments.push(seg);
     }
 
     // Defensive forward progress guard
@@ -165,6 +192,34 @@ export function splitSessionByLogicalDay({
   }
 
   return segments;
+}
+
+/** Formats a local epoch timestamp as `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">`. */
+export function formatDateTimeLocalValue(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** Parses a local `YYYY-MM-DDTHH:mm` string into epoch ms without UTC timezone shift. */
+export function parseDateTimeLocalValue(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const date = new Date(year, monthIndex, day, hour, minute, 0, 0);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== monthIndex ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute
+  ) {
+    return null;
+  }
+  return date.getTime();
 }
 
 /** Formats a minute total concisely (e.g. "0m", "45m", "2h", "1h 35m"). */

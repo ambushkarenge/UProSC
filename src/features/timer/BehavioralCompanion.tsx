@@ -79,7 +79,7 @@ export function BehavioralCompanion({
   );
   const sessions = useAppStore((state) => state.sessions);
   const activeTimer = useAppStore((state) => state.activeTimer);
-  const dDayGoal = useAppStore((state) => state.dDayGoal);
+  const dDayGoals = useAppStore((state) => state.dDayGoals);
 
   const insight = useMemo(
     () =>
@@ -88,12 +88,12 @@ export function BehavioralCompanion({
         dailyStudyGoalMinutes,
         sessions,
         activeTimer,
-        dDayGoal,
+        dDayGoals,
         nowMs,
       }),
     [
       activeTimer,
-      dDayGoal,
+      dDayGoals,
       dailyStudyGoalMinutes,
       logicalDate,
       nowMs,

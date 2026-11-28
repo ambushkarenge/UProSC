@@ -72,12 +72,34 @@ function sanitizeIncomingEnvelope(
       ? candidate.deletedAt
       : null;
 
+  const isDeleted = isTombstoneNewer(candidate.updatedAt, deletedAt);
+  let normalizedData = isDeleted ? null : (candidate.data ?? null);
+  let normalizedEntityId = candidate.entityId;
+
+  if (!isDeleted && candidate.entityType === 'dday' && normalizedData && typeof normalizedData === 'object') {
+    const rawGoal = normalizedData as unknown as Record<string, unknown>;
+    const rawHours = Number(rawGoal.targetStudyHours);
+    const safeHours = Number.isFinite(rawHours) && rawHours >= 0 ? rawHours : 0;
+    const goalId =
+      typeof rawGoal.id === 'string' && rawGoal.id.trim().length > 0
+        ? rawGoal.id.trim().slice(0, 128)
+        : normalizedEntityId === 'dday'
+          ? 'dday-primary'
+          : normalizedEntityId;
+    if (normalizedEntityId === 'dday') {
+      normalizedEntityId = goalId;
+    }
+    normalizedData = {
+      ...rawGoal,
+      id: goalId,
+      targetStudyHours: safeHours,
+    } as SyncEntityEnvelope['data'];
+  }
+
   return {
     entityType: candidate.entityType,
-    entityId: candidate.entityId,
-    data: isTombstoneNewer(candidate.updatedAt, deletedAt)
-      ? null
-      : (candidate.data ?? null),
+    entityId: normalizedEntityId,
+    data: normalizedData,
     updatedAt: Math.max(0, Math.floor(candidate.updatedAt)),
     deletedAt,
   };
@@ -198,7 +220,18 @@ export async function handleSyncPushPull(
       .all<DbSyncEntityRow>();
 
     for (const row of existingResult.results) {
-      existingByKey.set(`${row.entity_type}:${row.entity_id}`, rowToEnvelope(row));
+      const envelope = rowToEnvelope(row);
+      existingByKey.set(`${row.entity_type}:${row.entity_id}`, envelope);
+      // Map legacy Phase 3B single-goal D-Day row (`entity_id = 'dday'`) onto its canonical ID
+      if (row.entity_type === 'dday' && row.entity_id === 'dday' && envelope.data) {
+        const legacyId = (envelope.data as { id?: string }).id || 'dday-primary';
+        if (!existingByKey.has(`dday:${legacyId}`)) {
+          existingByKey.set(`dday:${legacyId}`, {
+            ...envelope,
+            entityId: legacyId,
+          });
+        }
+      }
     }
   }
 
@@ -249,6 +282,42 @@ export async function handleSyncPushPull(
           nextRevision,
         ),
       );
+
+      // Supersede legacy Phase 3B `dday:dday` row when migrating/deleting by goal ID
+      if (storedEnvelope.entityType === 'dday') {
+        const legacyDday = existingByKey.get('dday:dday');
+        const legacyDataId = (legacyDday?.data as { id?: string } | null)?.id || 'dday-primary';
+        if (
+          legacyDday &&
+          !isTombstoneNewer(legacyDday.updatedAt, legacyDday.deletedAt) &&
+          legacyDataId === storedEnvelope.entityId
+        ) {
+          const tombstoneTs = Math.max(
+            storedEnvelope.updatedAt,
+            storedEnvelope.deletedAt ?? 0,
+          );
+          statements.push(
+            env.DB.prepare(
+              `INSERT INTO sync_entities (
+                 user_id, entity_type, entity_id, payload_json, updated_at, deleted_at, server_revision
+               ) VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(user_id, entity_type, entity_id) DO UPDATE SET
+                 payload_json = excluded.payload_json,
+                 updated_at = excluded.updated_at,
+                 deleted_at = excluded.deleted_at,
+                 server_revision = excluded.server_revision`,
+            ).bind(
+              auth.id,
+              'dday',
+              'dday',
+              null,
+              tombstoneTs,
+              tombstoneTs,
+              nextRevision,
+            ),
+          );
+        }
+      }
 
       // Return merged habit or conflict-resolved record so the pushing device converges immediately
       if (merged.winner === 'merged') {

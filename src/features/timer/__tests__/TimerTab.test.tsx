@@ -4,13 +4,14 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../App';
 import { useAppStore } from '../../../store/useAppStore';
 import { TimerTab } from '../TimerTab';
 
-describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Screen', () => {
+describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audit & Modals', () => {
   const originalWakeLockDescriptor = Object.getOwnPropertyDescriptor(
     Navigator.prototype,
     'wakeLock',
@@ -38,23 +39,43 @@ describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Sc
     }
   });
 
-  it('supports subject CRUD (add, edit, archive, restore, delete)', () => {
+  it('supports subject CRUD, icon-only quick-start Play button, and numeric goal validation', () => {
     render(<TimerTab />);
 
-    // Add custom subject
+    // Add custom subject with invalid empty goal -> inline error shown cleanly without snapping
     fireEvent.click(screen.getByRole('button', { name: 'Add Subject' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. Organic Chemistry'), {
       target: { value: 'Biology' },
     });
-    fireEvent.change(screen.getByLabelText('Daily goal (min)'), {
-      target: { value: '90' },
-    });
+    const goalInput = screen.getByLabelText('Daily goal (min)');
+    fireEvent.change(goalInput, { target: { value: '' } });
+    fireEvent.blur(goalInput);
+    expect(screen.getByText('Enter 5–720 minutes.')).toBeInTheDocument();
+
+    fireEvent.change(goalInput, { target: { value: '90' } });
     fireEvent.click(screen.getByRole('radio', { name: 'Color Emerald' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create Subject' }));
 
     expect(useAppStore.getState().subjects).toHaveLength(1);
-    expect(useAppStore.getState().subjects[0].name).toBe('Biology');
-    expect(useAppStore.getState().subjects[0].color).toBe('#10b981');
+    const subj = useAppStore.getState().subjects[0];
+    expect(subj.name).toBe('Biology');
+    expect(subj.color).toBe('#10b981');
+    expect(useAppStore.getState().lastSelectedSubjectId).toBe(subj.id);
+
+    // Icon-only Play button starts focus immediately for that subject
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Start focus for Biology' }),
+    );
+    expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
+      'Focusing',
+    );
+    expect(useAppStore.getState().activeTimer.subjectId).toBe(subj.id);
+
+    // Discard to return idle before edit/archive/delete
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Discard active session' }),
+    );
+    expect(screen.getByTestId('timer-status-pill')).toHaveTextContent('Ready');
 
     // Edit subject
     fireEvent.click(screen.getByRole('button', { name: 'Edit Biology' }));
@@ -81,43 +102,71 @@ describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Sc
     expect(useAppStore.getState().subjects).toHaveLength(0);
   });
 
-  it('runs stopwatch, logs session on finish, and updates header Ring 1 + SVG analytics', () => {
-    render(<App />);
+  it('restores lastSelectedSubjectId across remounts and preserves deleted subject history in Analytics modal', () => {
+    const firstRender = render(<App />);
 
-    // Quick-add Mathematics subject
+    // Quick-add Mathematics subject -> persists lastSelectedSubjectId
     fireEvent.click(screen.getByRole('button', { name: '+ Mathematics' }));
     const subjectId = useAppStore.getState().subjects[0].id;
+    expect(useAppStore.getState().lastSelectedSubjectId).toBe(subjectId);
 
-    // Start stopwatch
+    // Start stopwatch, open & close Analytics modal WITHOUT interrupting timer
     fireEvent.click(screen.getByRole('button', { name: 'Start Focus' }));
     expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
       'Focusing',
     );
 
-    // Advance 30 minutes via wall clock
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Focus and Day-Audit Analytics' }),
+    ).toBeInTheDocument();
+
     act(() => {
       vi.setSystemTime(new Date(2026, 10, 26, 14, 29, 59));
       vi.advanceTimersByTime(1000);
     });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // Clock kept running smoothly while modal was open
     expect(screen.getByTestId('timer-clock-readout')).toHaveTextContent(
       '30:00',
     );
-
-    // Header Ring 1 reflects live 30m / 2h = 25% => score 11
     expect(
       screen.getByTestId('productivity-score-value'),
     ).toHaveTextContent('11');
 
-    // Finish & Save commits session and populates Donut + Timeline
+    // Finish & Save commits session with subject snapshot
     fireEvent.click(screen.getByRole('button', { name: 'Finish & Save' }));
     expect(useAppStore.getState().sessions).toHaveLength(1);
+    const savedId = useAppStore.getState().sessions[0].id;
+    expect(useAppStore.getState().sessions[0].subjectName).toBe('Mathematics');
+
+    // Simulate reload with an unassigned idle timer while lastSelectedSubjectId is stored
+    useAppStore.getState().setActiveTimer({
+      ...useAppStore.getState().activeTimer,
+      subjectId: null,
+      status: 'idle',
+    });
+    firstRender.unmount();
+    render(<App />);
+    expect(useAppStore.getState().activeTimer.subjectId).toBe(subjectId);
+
+    // Delete Mathematics subject -> historical session still shows "Mathematics" in Analytics modal!
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Mathematics' }));
+    expect(useAppStore.getState().subjects).toHaveLength(0);
+    expect(useAppStore.getState().sessions).toHaveLength(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+    );
     expect(screen.getByTestId(`donut-slice-${subjectId}`)).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`timeline-block-${useAppStore.getState().sessions[0].id}`),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId(`timeline-block-${savedId}`)).toBeInTheDocument();
+    expect(screen.getAllByText('Mathematics').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('runs countdown presets and opens full-screen clock with Wake Lock status', async () => {
+  it('validates custom countdown drafts, runs presets, and opens full-screen clock with Wake Lock status', async () => {
     const releaseMock = vi.fn(async () => {});
     const requestMock = vi.fn(
       async () =>
@@ -136,7 +185,14 @@ describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Sc
     render(<TimerTab />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Countdown' }));
+    const customInput = screen.getByLabelText('Custom countdown minutes');
+    fireEvent.change(customInput, { target: { value: '0' } });
+    fireEvent.blur(customInput);
+    expect(screen.getByText('Enter 1–240 minutes.')).toBeInTheDocument();
+
+    // Selecting a preset clears error and updates readout
     fireEvent.click(screen.getByRole('button', { name: '50m' }));
+    expect(screen.queryByText('Enter 1–240 minutes.')).not.toBeInTheDocument();
     expect(screen.getByTestId('timer-clock-readout')).toHaveTextContent(
       '50:00',
     );
@@ -171,7 +227,7 @@ describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Sc
     expect(releaseMock).toHaveBeenCalled();
   });
 
-  it('tracks D-Day countdown + hours and shows behavioral streak-at-risk sprint CTA', () => {
+  it('tracks multiple D-Day goals (including 0h date-only milestones) in Goals modal and runs quick sprint', () => {
     // Seed a session yesterday so today has a 1-day streak at risk
     const yStart = new Date(2026, 10, 25, 19, 0, 0).getTime();
     useAppStore
@@ -180,31 +236,123 @@ describe('TimerTab — Phase 3 Focus Timer, Subjects, D-Day, Analytics & Full-Sc
 
     render(<TimerTab />);
 
-    // Behavioral companion warns streak is at risk & allows 1-tap quick sprint
+    // Behavioral companion warns streak is at risk
     expect(
       screen.getByText(/Protect Your 1-Day Streak|1-Day Streak At Risk/),
     ).toBeInTheDocument();
 
-    // Configure D-Day goal 10 days ahead for 21h total (1h already logged => 20h left => 2.0h/day)
-    fireEvent.click(screen.getByRole('button', { name: 'Set D-Day Goal' }));
-    fireEvent.change(screen.getByPlaceholderText('e.g. Finals Week'), {
-      target: { value: 'Gate Exam' },
-    });
-    fireEvent.change(screen.getByLabelText('Target Date'), {
+    // Open Goals modal -> add study-target goal + 0h date-only milestone
+    fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
+    const goalsDialog = screen.getByRole('dialog', { name: 'D-Day Goals' });
+    expect(goalsDialog).toBeInTheDocument();
+
+    fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Add Goal' }));
+    fireEvent.change(
+      within(goalsDialog).getByPlaceholderText('e.g. Finals Week'),
+      {
+        target: { value: 'Gate Exam' },
+      },
+    );
+    fireEvent.change(within(goalsDialog).getByLabelText('Target Date'), {
       target: { value: '2026-12-06' },
     });
-    fireEvent.change(screen.getByLabelText('Target Study Hours'), {
-      target: { value: '21' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save D-Day' }));
+    fireEvent.change(
+      within(goalsDialog).getByLabelText('Target Study Hours (0 = date-only)'),
+      {
+        target: { value: '21' },
+      },
+    );
+    fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Save Goal' }));
 
-    expect(screen.getByTestId('dday-badge')).toHaveTextContent('D-10');
-    expect(screen.getByText('Need 2.0h/day')).toBeInTheDocument();
+    expect(within(goalsDialog).getByText('D-10')).toBeInTheDocument();
+    expect(within(goalsDialog).getByText('Need 2.0h/day')).toBeInTheDocument();
+    expect(
+      within(goalsDialog).getByRole('progressbar', {
+        name: 'Gate Exam cumulative study hours progress',
+      }),
+    ).toBeInTheDocument();
+
+    // Add second goal with 0h (date-only milestone) -> no progress bar or h/day pace
+    fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Add Goal' }));
+    fireEvent.change(
+      within(goalsDialog).getByPlaceholderText('e.g. Finals Week'),
+      {
+        target: { value: 'Results Day' },
+      },
+    );
+    fireEvent.change(within(goalsDialog).getByLabelText('Target Date'), {
+      target: { value: '2026-12-10' },
+    });
+    fireEvent.change(
+      within(goalsDialog).getByLabelText('Target Study Hours (0 = date-only)'),
+      {
+        target: { value: '0' },
+      },
+    );
+    fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Save Goal' }));
+
+    expect(within(goalsDialog).getByText('Results Day')).toBeInTheDocument();
+    expect(within(goalsDialog).getByText('Date Milestone')).toBeInTheDocument();
+    expect(within(goalsDialog).getAllByRole('progressbar')).toHaveLength(1);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
 
     // Quick sprint button starts countdown immediately
     fireEvent.click(screen.getByRole('button', { name: /Start 25m Sprint/ }));
     expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
       'Focusing',
     );
+  });
+
+  it('logs Sleep & Gym via Manual Log modal (splitting across 5:00 AM) while excluding them from Ring 1 & Streaks', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Manual log entry' }),
+    ).toBeInTheDocument();
+
+    // Select Sleep and enter invalid reversed range first
+    fireEvent.click(screen.getByRole('radio', { name: 'Sleep' }));
+    fireEvent.change(screen.getByLabelText('Start Time'), {
+      target: { value: '2026-11-26T08:00' },
+    });
+    fireEvent.change(screen.getByLabelText('End Time'), {
+      target: { value: '2026-11-26T07:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Entry' }));
+    expect(
+      screen.getByText('End time must be after start time.'),
+    ).toBeInTheDocument();
+
+    // Valid overnight Sleep (23:00 Nov 25 -> 07:00 Nov 26) splits at 5:00 AM into 6h + 2h
+    fireEvent.change(screen.getByLabelText('Start Time'), {
+      target: { value: '2026-11-25T23:00' },
+    });
+    fireEvent.change(screen.getByLabelText('End Time'), {
+      target: { value: '2026-11-26T07:00' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Entry' }));
+
+    // Ring 1 & Score remain 0 and study streak remains 0d!
+    expect(
+      screen.getByTestId('productivity-score-value'),
+    ).toHaveTextContent('0');
+    expect(screen.getByTestId('focus-streak-badge')).toHaveTextContent(
+      '0d streak',
+    );
+
+    // Open Analytics / Day Audit modal -> Sleep shows in Day Audit breakdown & Timeline, NOT Subject Donut
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+    );
+    expect(screen.getByTestId('day-audit-breakdown')).toHaveTextContent(
+      'Sleep',
+    );
+    expect(screen.getByTestId('day-audit-breakdown')).toHaveTextContent('2h');
+    expect(
+      screen.getByText(/No study time recorded for this range yet/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Day Audit')).toBeInTheDocument();
   });
 });

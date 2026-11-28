@@ -14,6 +14,7 @@ import { computeDDayProgress } from './focusAnalytics';
 import {
   clampUnitRatio,
   getActiveTimerSecondsForLogicalDate,
+  isStudySession,
 } from './score';
 
 /** Minimum focus duration (in seconds) on a logical study day to qualify for a streak day. */
@@ -70,6 +71,7 @@ export function computeStudyStreak({
   const secondsByDay = new Map<LogicalDate, number>();
 
   for (const session of sessions) {
+    if (!isStudySession(session)) continue;
     const prev = secondsByDay.get(session.logicalDate) ?? 0;
     secondsByDay.set(
       session.logicalDate,
@@ -156,6 +158,7 @@ export function deriveBehavioralInsight({
   sessions,
   activeTimer,
   dDayGoal,
+  dDayGoals,
   nowMs = Date.now(),
 }: {
   logicalDate: LogicalDate;
@@ -163,6 +166,7 @@ export function deriveBehavioralInsight({
   sessions: readonly StudySession[];
   activeTimer?: ActiveTimerState;
   dDayGoal?: DDayGoal | null;
+  dDayGoals?: readonly DDayGoal[];
   nowMs?: number;
 }): BehavioralInsight {
   const streak = computeStudyStreak({
@@ -174,7 +178,7 @@ export function deriveBehavioralInsight({
 
   const loggedTodaySeconds = sessions.reduce(
     (sum, session) =>
-      session.logicalDate === logicalDate
+      isStudySession(session) && session.logicalDate === logicalDate
         ? sum + Math.max(0, session.durationSeconds)
         : sum,
     0,
@@ -256,20 +260,32 @@ export function deriveBehavioralInsight({
     };
   }
 
-  // 4. Pace check against today's goal or D-Day required daily pace
-  const dDayInfo = dDayGoal
-    ? computeDDayProgress({
+  // 4. Pace check against today's goal or nearest active study-hour D-Day goal
+  const allGoals = [
+    ...(dDayGoals ?? []),
+    ...(dDayGoal ? [dDayGoal] : []),
+  ].filter((goal) => goal.targetStudyHours > 0);
+
+  const studyGoalProgresses = allGoals
+    .map((goal) =>
+      computeDDayProgress({
         logicalDate,
-        dDayGoal,
+        dDayGoal: goal,
         sessions,
         activeTimer,
         nowMs,
-      })
-    : null;
-  const dDayNeedsDailyHours =
-    dDayInfo && !dDayInfo.isCompleted && dDayInfo.requiredDailyHours > 0
-      ? dDayInfo.requiredDailyHours
-      : 0;
+      }),
+    )
+    .filter((info) => info.hasStudyTarget && !info.isCompleted && info.requiredDailyHours > 0)
+    .sort((a, b) => {
+      const aUpcoming = a.daysRemaining >= 0 ? 0 : 1;
+      const bUpcoming = b.daysRemaining >= 0 ? 0 : 1;
+      if (aUpcoming !== bUpcoming) return aUpcoming - bUpcoming;
+      return a.goal.targetDate.localeCompare(b.goal.targetDate);
+    });
+
+  const dDayInfo = studyGoalProgresses[0] ?? null;
+  const dDayNeedsDailyHours = dDayInfo ? dDayInfo.requiredDailyHours : 0;
   const behindDDayPace =
     dDayNeedsDailyHours > 0 && todayMinutes / 60 < dDayNeedsDailyHours * 0.5 && dayElapsedRatio >= 0.35;
   const behindDailyPace =
