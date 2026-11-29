@@ -184,8 +184,13 @@ export interface AppStoreState extends PersistedAppData {
   } | null;
   deleteMultiDayPlan: (planId: string) => void;
   addHabit: (input: { name: string; icon: string; color: string }) => Habit;
+  updateHabit: (
+    habitId: string,
+    patch: Partial<Pick<Habit, 'name' | 'icon' | 'color'>>,
+  ) => void;
   toggleHabitDate: (habitId: string, logicalDate: LogicalDate) => void;
   toggleArchiveHabit: (habitId: string) => void;
+  deleteHabit: (habitId: string) => void;
   setActiveTimer: (
     next:
       | ActiveTimerState
@@ -320,7 +325,21 @@ function normalizePersistedPartial(
     sessions: Array.isArray(s.sessions) ? s.sessions : [],
     tasks: Array.isArray(s.tasks) ? s.tasks : [],
     multiDayPlans: Array.isArray(s.multiDayPlans) ? s.multiDayPlans : [],
-    habits: Array.isArray(s.habits) ? s.habits : [],
+    habits: Array.isArray(s.habits)
+      ? s.habits.map((habit) => ({
+          ...habit,
+          archived: Boolean(habit.archived),
+          completedDates:
+            habit.completedDates && typeof habit.completedDates === 'object'
+              ? habit.completedDates
+              : {},
+          completedDateUpdatedAt:
+            habit.completedDateUpdatedAt &&
+            typeof habit.completedDateUpdatedAt === 'object'
+              ? habit.completedDateUpdatedAt
+              : {},
+        }))
+      : [],
     dDayGoals,
     activeTimer,
     tombstones:
@@ -1207,12 +1226,45 @@ export const useAppStore = create<AppStoreState>()(
         return created;
       },
 
+      updateHabit: (habitId, patch) => {
+        const now = Date.now();
+        set((state) => {
+          let found = false;
+          const nextHabits = state.habits.map((habit) => {
+            if (habit.id !== habitId) return habit;
+            found = true;
+            const trimmedName =
+              patch.name !== undefined ? patch.name.trim() : habit.name;
+            return {
+              ...habit,
+              ...patch,
+              name: trimmedName || habit.name,
+              updatedAt: now,
+            };
+          });
+          if (!found) return state;
+          return {
+            habits: nextHabits,
+            stateUpdatedAt: now,
+            tombstones: withoutTombstone(state.tombstones, 'habit', habitId),
+            dirtyEntities: withDirtyMark(
+              state.dirtyEntities,
+              'habit',
+              habitId,
+              now,
+            ),
+          };
+        });
+      },
+
       toggleHabitDate: (habitId, logicalDate) => {
         const now = Date.now();
-        set((state) => ({
-          habits: state.habits.map((habit) => {
+        set((state) => {
+          let found = false;
+          const nextHabits = state.habits.map((habit) => {
             if (habit.id !== habitId) return habit;
-            const nextCompletedDates = { ...habit.completedDates };
+            found = true;
+            const nextCompletedDates = { ...(habit.completedDates ?? {}) };
             const nextDateUpdatedAt = { ...(habit.completedDateUpdatedAt ?? {}) };
             if (nextCompletedDates[logicalDate]) {
               delete nextCompletedDates[logicalDate];
@@ -1226,26 +1278,52 @@ export const useAppStore = create<AppStoreState>()(
               completedDates: nextCompletedDates,
               completedDateUpdatedAt: nextDateUpdatedAt,
             };
-          }),
-          stateUpdatedAt: now,
-          dirtyEntities: withDirtyMark(
-            state.dirtyEntities,
-            'habit',
-            habitId,
-            now,
-          ),
-        }));
+          });
+          if (!found) return state;
+          return {
+            habits: nextHabits,
+            stateUpdatedAt: now,
+            tombstones: withoutTombstone(state.tombstones, 'habit', habitId),
+            dirtyEntities: withDirtyMark(
+              state.dirtyEntities,
+              'habit',
+              habitId,
+              now,
+            ),
+          };
+        });
       },
 
       toggleArchiveHabit: (habitId) => {
         const now = Date.now();
+        set((state) => {
+          let found = false;
+          const nextHabits = state.habits.map((habit) => {
+            if (habit.id !== habitId) return habit;
+            found = true;
+            return { ...habit, archived: !habit.archived, updatedAt: now };
+          });
+          if (!found) return state;
+          return {
+            habits: nextHabits,
+            stateUpdatedAt: now,
+            tombstones: withoutTombstone(state.tombstones, 'habit', habitId),
+            dirtyEntities: withDirtyMark(
+              state.dirtyEntities,
+              'habit',
+              habitId,
+              now,
+            ),
+          };
+        });
+      },
+
+      deleteHabit: (habitId) => {
+        const now = Date.now();
         set((state) => ({
-          habits: state.habits.map((habit) =>
-            habit.id === habitId
-              ? { ...habit, archived: !habit.archived, updatedAt: now }
-              : habit,
-          ),
+          habits: state.habits.filter((habit) => habit.id !== habitId),
           stateUpdatedAt: now,
+          tombstones: withTombstone(state.tombstones, 'habit', habitId, now),
           dirtyEntities: withDirtyMark(
             state.dirtyEntities,
             'habit',

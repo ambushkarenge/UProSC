@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { CheckSquare, Flame, Timer } from 'lucide-react';
 import { AppHeader } from './components/Header/AppHeader';
+import { HabitsTab } from './features/habits/HabitsTab';
 import { TimerTab } from './features/timer/TimerTab';
 import { TodoTab } from './features/todo/TodoTab';
 import {
@@ -13,66 +14,13 @@ export type CoreTabId = 'timer' | 'todo' | 'habits';
 interface CoreTabDefinition {
   id: CoreTabId;
   label: string;
-  phase: string;
-  headline: string;
-  summary: string;
-  accentClass: string;
-  badgeClass: string;
-  highlights: readonly string[];
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 }
 
 const CORE_TABS: readonly CoreTabDefinition[] = [
-  {
-    id: 'timer',
-    label: 'Timer',
-    phase: 'Phase 3',
-    headline: 'Focus Timer & Study Analytics',
-    summary:
-      'Count-up stopwatch and Pomodoro blocks with wall-clock timestamp accuracy, Full-Screen Wake Lock, D-Day goal tracking, and subject breakdown.',
-    accentClass: 'text-rose-600 dark:text-rose-400',
-    badgeClass:
-      'bg-rose-500/10 text-rose-700 ring-rose-500/20 dark:text-rose-300',
-    highlights: [
-      'Wall-clock timestamp delta timing survives tab throttling',
-      '5:00 AM boundary splits overnight study sessions cleanly',
-      'Ring 1 fills toward your daily study target in real time',
-    ],
-    icon: Timer,
-  },
-  {
-    id: 'todo',
-    label: 'To-Do',
-    phase: 'Phase 4',
-    headline: 'Daily Tasks, Multi-Day Split & Calendar',
-    summary:
-      'Priority-tagged tasks anchored to your 5:00 AM logical study day, automatic multi-day workload splitting, and one-click .ics calendar export.',
-    accentClass: 'text-emerald-600 dark:text-emerald-400',
-    badgeClass:
-      'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300',
-    highlights: [
-      'Split large assignments evenly across date ranges',
-      'Collapsible weekly & monthly calendar view with D-Day markers',
-      'Ring 2 tracks completed vs. due tasks for today',
-    ],
-    icon: CheckSquare,
-  },
-  {
-    id: 'habits',
-    label: 'Habits',
-    phase: 'Phase 5',
-    headline: 'Daily Habits, Streaks & 5-Step Heatmap',
-    summary:
-      'One-tap daily consistency checklist with streak protection across the 5:00 AM study rollover and a HabitKit-style 5-step intensity grid.',
-    accentClass: 'text-sky-600 dark:text-sky-400',
-    badgeClass: 'bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300',
-    highlights: [
-      'Current & best streak engine without morning false-zero resets',
-      '5-step consistency heatmap showing 0% to 100% daily adherence',
-      'Ring 3 updates immediately on every habit toggle',
-    ],
-    icon: Flame,
-  },
+  { id: 'timer', label: 'Timer', icon: Timer },
+  { id: 'todo', label: 'To-Do', icon: CheckSquare },
+  { id: 'habits', label: 'Habits', icon: Flame },
 ];
 
 /**
@@ -81,8 +29,6 @@ const CORE_TABS: readonly CoreTabDefinition[] = [
  */
 export function App() {
   const [activeTab, setActiveTab] = useState<CoreTabId>('timer');
-  const currentTab =
-    CORE_TABS.find((tab) => tab.id === activeTab) ?? CORE_TABS[0];
 
   useEffect(() => {
     void initializeAppPersistence();
@@ -152,45 +98,11 @@ export function App() {
           </section>
         ) : (
           <section
-            id={`panel-${currentTab.id}`}
+            id="panel-habits"
             role="tabpanel"
-            aria-labelledby={`tab-${currentTab.id}`}
-            className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900/70"
+            aria-labelledby="tab-habits"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${currentTab.badgeClass}`}
-              >
-                <currentTab.icon className="h-3.5 w-3.5" aria-hidden={true} />
-                {currentTab.label} Workspace
-              </span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                Shell Ready · Feature Target: {currentTab.phase}
-              </span>
-            </div>
-
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              {currentTab.headline}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-              {currentTab.summary}
-            </p>
-
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {currentTab.highlights.map((item) => (
-                <li
-                  key={item}
-                  className="rounded-2xl border border-slate-200/75 bg-slate-50/80 p-4 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
-                >
-                  <span
-                    className={`mb-1.5 block text-[11px] font-bold uppercase tracking-wider ${currentTab.accentClass}`}
-                  >
-                    Planned
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <HabitsTab />
           </section>
         )}
       </main>

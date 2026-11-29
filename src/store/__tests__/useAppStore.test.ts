@@ -612,4 +612,63 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
       useAppStore.getState().tombstones[`multiDayPlan:${plan.id}`],
     ).toBeDefined();
   });
+
+  it('supports Habit CRUD, per-date completedDateUpdatedAt stamps, tombstones, and multi-user isolation', async () => {
+    const store = useAppStore.getState();
+    const habit = store.addHabit({
+      name: 'Morning Recall',
+      icon: 'brain',
+      color: '#0ea5e9',
+    });
+
+    expect(useAppStore.getState().habits).toHaveLength(1);
+    expect(
+      useAppStore.getState().dirtyEntities[`habit:${habit.id}`],
+    ).toBeDefined();
+
+    store.updateHabit(habit.id, {
+      name: 'Evening Recall',
+      icon: 'flame',
+      color: '#10b981',
+    });
+    expect(useAppStore.getState().habits[0].name).toBe('Evening Recall');
+    expect(useAppStore.getState().habits[0].icon).toBe('flame');
+    expect(useAppStore.getState().habits[0].color).toBe('#10b981');
+
+    store.toggleHabitDate(habit.id, '2026-11-28');
+    store.toggleHabitDate(habit.id, '2026-11-29');
+    expect(useAppStore.getState().habits[0].completedDates).toEqual({
+      '2026-11-28': true,
+      '2026-11-29': true,
+    });
+    expect(
+      useAppStore.getState().habits[0].completedDateUpdatedAt?.['2026-11-28'],
+    ).toBeGreaterThan(0);
+
+    // Unchecking preserves per-date timestamp so older syncs cannot re-check it
+    store.toggleHabitDate(habit.id, '2026-11-28');
+    expect(useAppStore.getState().habits[0].completedDates).toEqual({
+      '2026-11-29': true,
+    });
+    expect(
+      useAppStore.getState().habits[0].completedDateUpdatedAt?.['2026-11-28'],
+    ).toBeGreaterThan(0);
+
+    store.toggleArchiveHabit(habit.id);
+    expect(useAppStore.getState().habits[0].archived).toBe(true);
+
+    // Other user profile starts with zero habits
+    const otherProfile = await createLocalProfileAndSwitch('Habit User Two');
+    expect(useAppStore.getState().activeUserId).toBe(otherProfile.id);
+    expect(useAppStore.getState().habits).toHaveLength(0);
+
+    await switchToUserProfile(DEFAULT_LOCAL_USER_ID);
+    expect(useAppStore.getState().habits).toHaveLength(1);
+
+    useAppStore.getState().deleteHabit(habit.id);
+    expect(useAppStore.getState().habits).toHaveLength(0);
+    expect(
+      useAppStore.getState().tombstones[`habit:${habit.id}`],
+    ).toBeDefined();
+  });
 });

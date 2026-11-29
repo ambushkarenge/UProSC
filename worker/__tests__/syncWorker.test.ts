@@ -859,4 +859,105 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
     const bodyB = (await pullB.json()) as { entities: unknown[] };
     expect(bodyB.entities).toEqual([]);
   });
+
+  it('converges stale per-date habit pushes when server already holds newer date timestamps', async () => {
+    const { db } = createMockD1();
+    const env: WorkerEnv = { DB: db };
+
+    const reg = await worker.fetch(
+      new Request('https://uprosc.example/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'habit_conv', password: 'password123' }),
+      }),
+      env,
+    );
+    const cookie = extractCookieValue(reg.headers.get('Set-Cookie'));
+    const user = ((await reg.json()) as { user: { id: string } }).user;
+
+    // Device 1 sets Nov 28 unchecked at ts=4000 and Nov 29 checked at ts=4000
+    const pushNewer = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: 0,
+          changes: [
+            {
+              entityType: 'habit',
+              entityId: 'hab-conv',
+              updatedAt: 4000,
+              deletedAt: null,
+              data: {
+                id: 'hab-conv',
+                name: 'Meditate',
+                icon: 'sparkles',
+                color: '#0ea5e9',
+                archived: false,
+                createdAt: 1000,
+                updatedAt: 4000,
+                completedDates: { '2026-11-29': true },
+                completedDateUpdatedAt: {
+                  '2026-11-28': 4000,
+                  '2026-11-29': 4000,
+                },
+              },
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(pushNewer.status).toBe(200);
+
+    // Device 2 (already at sinceRevision: 1) pushes stale Nov 28 check-in at ts=2000
+    const stalePush = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: 1,
+          changes: [
+            {
+              entityType: 'habit',
+              entityId: 'hab-conv',
+              updatedAt: 2000,
+              deletedAt: null,
+              data: {
+                id: 'hab-conv',
+                name: 'Meditate',
+                icon: 'sparkles',
+                color: '#0ea5e9',
+                archived: false,
+                createdAt: 1000,
+                updatedAt: 2000,
+                completedDates: { '2026-11-28': true },
+                completedDateUpdatedAt: { '2026-11-28': 2000 },
+              },
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(stalePush.status).toBe(200);
+    const staleBody = (await stalePush.json()) as {
+      acceptedCount: number;
+      entities: Array<{
+        entityId: string;
+        data: { completedDates?: Record<string, boolean> } | null;
+      }>;
+    };
+    expect(staleBody.acceptedCount).toBe(0);
+    const authoritative = staleBody.entities.find((e) => e.entityId === 'hab-conv');
+    expect(authoritative?.data?.completedDates).toEqual({ '2026-11-29': true });
+  });
 });

@@ -206,13 +206,13 @@ export interface Habit extends SyncableRecord {
   - `[NEW]` `src/features/todo/TodoTab.tsx`, `TaskComposerModal.tsx`, `CalendarView.tsx`, `src/features/todo/__tests__/TodoTab.test.tsx`
   - `[MODIFY]` `src/store/useAppStore.ts`, `src/sync/merge.ts`, `src/App.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
 
-### Phase 5: Daily Habits, Streak Engine & 5-Step Consistency Heatmap (Tab 3)
+### Phase 5 (Complete): Daily Habits, Streak Engine & 5-Step Consistency Heatmap (Tab 3)
 - **Goal:** Implement Daily Habits checklist (one-tap checkboxes, custom icons/colors) feeding Ring 3, Current & Best Streak engine (5:00 AM boundary aware), and a GitHub/HabitKit-style 5-step intensity consistency heatmap — scoped strictly per active user (`userId`) with per-date check-in merge timestamps so concurrent habit check-ins on phone and desktop merge seamlessly without overwriting each other.
 - **Web Dev Concepts:** Time-series streak calculation (avoiding morning false-zero resets), 5-step discrete intensity mapping (`0%` to `100%`), memoized grid aggregation, touch/hover heatmap tooltips, and per-date map CRDT/LWW merging across devices.
 - **Files:**
   - `[NEW]` `src/utils/habitStats.ts`, `src/utils/__tests__/habitStats.test.ts`
-  - `[NEW]` `src/features/habits/HabitsTab.tsx`, `ConsistencyHeatmap.tsx`
-  - `[MODIFY]` `src/store/useAppStore.ts`, `src/sync/merge.ts` (per-date `completedDateUpdatedAt` merge across devices)
+  - `[NEW]` `src/features/habits/HabitsTab.tsx`, `ConsistencyHeatmap.tsx`, `HabitComposerModal.tsx`, `habitOptions.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`
+  - `[MODIFY]` `src/store/useAppStore.ts` (`updateHabit`, `deleteHabit`, defensive habit normalization), `src/sync/merge.ts` (sorted deterministic `completedDateUpdatedAt` merge across devices), `worker/sync.ts` (authoritative stale-push convergence), `src/App.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
 
 ### Phase 6: Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit
 - **Goal:** Implement `src/subapps/registry.ts` plugin registry, 9-dot App Launcher (`Cmd/Ctrl + K`), responsive Drawer (desktop) / Bottom Sheet (mobile) overlay keeping active timers uninterrupted, starter sub-apps (Ambient Focus Audio + User-Scoped JSON Backup/Sync Diagnostics), **Landscape Optimization** across all 3 tabs + Header user/sync pill + Full-Screen Timer (handling short viewports, left/right notched safe areas `env(safe-area-inset-left/right)`, and split two-column layouts on mobile/tablet landscape), and full offline/cross-platform PWA audit.

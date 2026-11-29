@@ -457,4 +457,55 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
     expect(merged.tasks[0].completed).toBe(true);
     expect(merged.tombstones['task:task-clean']?.deletedAt).toBe(5000);
   });
+
+  it('keeps independent habit metadata edits and concurrent per-date check-ins/unchecks intact across sync', () => {
+    const base = createEmptyCollections();
+    const localHabit: Habit = {
+      id: 'h-concurrent',
+      name: 'Read 20 Pages',
+      icon: 'book',
+      color: '#8b5cf6',
+      archived: false,
+      createdAt: 1000,
+      updatedAt: 5000, // renamed later
+      completedDates: { '2026-11-28': true },
+      completedDateUpdatedAt: { '2026-11-28': 1500 },
+    };
+    base.habits = [localHabit];
+
+    const remote: SyncEntityEnvelope[] = [
+      {
+        entityType: 'habit',
+        entityId: 'h-concurrent',
+        updatedAt: 4000,
+        deletedAt: null,
+        data: {
+          id: 'h-concurrent',
+          name: 'Read',
+          icon: 'book',
+          color: '#8b5cf6',
+          archived: false,
+          createdAt: 1000,
+          updatedAt: 4000,
+          // Older check-in on Nov 29 + newer uncheck on Nov 28
+          completedDates: { '2026-11-29': true },
+          completedDateUpdatedAt: {
+            '2026-11-28': 3000,
+            '2026-11-29': 4000,
+          },
+        },
+      },
+    ];
+
+    const merged = applyRemoteEnvelopesToCollections(base, remote);
+    expect(merged.habits).toHaveLength(1);
+    expect(merged.habits[0].name).toBe('Read 20 Pages'); // Newer metadata preserved
+    expect(merged.habits[0].completedDates).toEqual({
+      '2026-11-29': true, // Nov 28 uncheck (3000 > 1500) + Nov 29 check (4000) both applied
+    });
+    expect(merged.habits[0].completedDateUpdatedAt).toEqual({
+      '2026-11-28': 3000,
+      '2026-11-29': 4000,
+    });
+  });
 });

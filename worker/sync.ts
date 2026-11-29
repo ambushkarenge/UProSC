@@ -324,7 +324,12 @@ export async function handleSyncPushPull(
       if (merged.winner === 'merged') {
         authoritativeWinners.set(key, storedEnvelope);
       }
-    } else if (existing && merged.winner === 'existing') {
+    } else if (
+      existing &&
+      (merged.winner === 'existing' ||
+        (merged.winner === 'merged' &&
+          JSON.stringify(existing.data) !== JSON.stringify(incoming.data)))
+    ) {
       // Server held a newer version than what the client tried to push
       authoritativeWinners.set(key, existing);
     }

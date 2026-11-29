@@ -1,6 +1,6 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 4 Complete — Paused before Phase 5 (Daily Habits, Streak Engine & 5-Step Consistency Heatmap)** (awaiting user's explicit go-ahead to start Phase 5).  
+**Current Status:** **Phase 5 Complete — Paused before Phase 6 (Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit)** (awaiting user's explicit go-ahead to start Phase 6).  
 **Last Updated:** 2026-11-30
 
 ---
@@ -60,11 +60,16 @@
   - `src/features/todo/TodoTab.tsx`, `src/features/todo/TaskComposerModal.tsx`, and `src/features/todo/CalendarView.tsx` (5:00 AM Today logical-date anchoring feeding Ring 2 & Productivity Score, quick-add priority bar, All/Active/Done filtering, One-Time & Multi-Day Split composer modal with live split preview, Multi-Day Plans summary with rebalance/delete, collapsible Monthly & Weekly CSS Grid Calendar showing task loads, multi-day spans, and D-Day markers, plus one-click `.ics` export)
   - Extended `src/store/useAppStore.ts` (`updateTask`, `createMultiDayPlan`, `updateMultiDayPlan`, `deleteMultiDayPlan` with per-entity `updatedAt` / `deletedAt` tombstones and user-scoped dirty tracking), `src/sync/merge.ts` (preserving `updatedAt` on merged `task` and `multiDayPlan` records), and wired `TodoTab` into `src/App.tsx`
   - Tests added/updated: `src/utils/__tests__/taskSplit.test.ts`, `src/utils/__tests__/icsExport.test.ts`, `src/features/todo/__tests__/TodoTab.test.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
+- **Phase 5 Implemented Files & Features:**
+  - `src/utils/habitStats.ts` (`getHeatmapLevel` 5-step `0..4` scale, `computeHabitStreak` without morning false-zero resets, `computeOverallHabitSummary`, and `buildConsistencyHeatmap` 7-row Sun–Sat grid with single-habit and active-habits filtering)
+  - `src/features/habits/habitOptions.ts`, `src/features/habits/HabitComposerModal.tsx`, `src/features/habits/ConsistencyHeatmap.tsx`, and `src/features/habits/HabitsTab.tsx` (5:00 AM Today logical-day habit checklist feeding Ring 3 & Productivity Score, custom Lucide icons & colors, quick-starter presets, Edit/Archive/Restore/Delete, 7-day cadence dots, 12W/16W/24W 5-step heatmap with hover/touch Day Inspector & backfill toggles)
+  - Extended `src/store/useAppStore.ts` (`updateHabit`, `deleteHabit`, defensive `completedDates`/`completedDateUpdatedAt` hydration normalization), `src/sync/merge.ts` (chronologically deterministic `mergeHabitRecords` & remote habit normalization), `worker/sync.ts` (authoritative server habit return when stale per-date habit push is superseded), and wired `HabitsTab` into `src/App.tsx`
+  - Tests added/updated: `src/utils/__tests__/habitStats.test.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted and Next.js `.gitignore` replaced.
-- **Verified Local Toolchain & Phase 4 Checks:**
+- **Verified Local Toolchain & Phase 5 Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`90` tests across `18` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
+  - `npx vitest run` passing (`100` tests across `20` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
   - `npm run build` passing (generates `dist/manifest.webmanifest`, `dist/sw.js` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
 
 ---
@@ -116,12 +121,12 @@
   - [x] One-click RFC 5545 `.ics` export + unit tests
   - [x] Per-entity `updatedAt` / `deletedAt` delta-sync wiring for tasks & multi-day plans
   - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
-- [ ] **Phase 5: Daily Habits, Streak Engine & 5-Step Consistency Heatmap (Tab 3)**
-  - [ ] Daily habits checklist (custom icons/colors, edit/archive) + Ring 3 sync (scoped per user & syncable)
-  - [ ] Current Streak & Best Streak engine (5:00 AM aware) + unit tests
-  - [ ] 5-step (`0%` to `100%`) GitHub/HabitKit consistency heatmap
-  - [ ] Per-date habit check-in merge timestamps (`completedDateUpdatedAt`) for conflict-free multi-device sync
-  - [ ] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
+- [x] **Phase 5: Daily Habits, Streak Engine & 5-Step Consistency Heatmap (Tab 3)**
+  - [x] Daily habits checklist (custom icons/colors, edit/archive) + Ring 3 sync (scoped per user & syncable)
+  - [x] Current Streak & Best Streak engine (5:00 AM aware) + unit tests
+  - [x] 5-step (`0%` to `100%`) GitHub/HabitKit consistency heatmap
+  - [x] Per-date habit check-in merge timestamps (`completedDateUpdatedAt`) for conflict-free multi-device sync
+  - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
 - [ ] **Phase 6: Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit**
   - [ ] `src/subapps/registry.ts` plugin contract & 9-dot / `Cmd+K` launcher
   - [ ] Slide-over drawer (desktop) / full-height bottom sheet (mobile) keeping timer uninterrupted
@@ -158,8 +163,9 @@
 - **2026-11-29 — Phase 3C Implemented & Verified:** Fixed header/nav z-index overlap (`header` `z-40`, popovers `z-50`, `nav` `z-20 md:z-10`); added `ModalDialog` and streamlined `TimerTab` around Timer + Subjects + non-interrupting Goals / Analytics / Manual Log modals; added icon-only subject quick-start `Play`, `lastSelectedSubjectId` persistence, and `StudySession` subject metadata snapshots; hid number spinners and added string-draft validation (`parseNumericDraft`); upgraded `DDayTracker` & D1 sync to multi-goal `dDayGoals` with `0h` date-only milestones; added `ManualLogModal` & `computeDayAuditBreakdown` for 24-hour Day-Audit logging strictly isolated from Study Ring 1, D-Day hours, and Study Streaks. Verified `npx tsc --noEmit`, `npx vitest run` (`71` tests across `14` files and 3 timezones), and `npm run build`.
 - **2026-11-30 — Phase 3C Follow-Up Enhancements Implemented & Verified:** Added `Subject.sortOrder` + `reorderSubjects` (Move Up/Down + drag-and-drop) synced via D1; added single Main D-Day goal designation (`isMain` + `setMainDDayGoal` star toggle + `TimerTab` pill badge & behavioral prioritization); consolidated Manual Log trigger solely inside `FocusAnalytics` (returning smoothly to Analytics on save/cancel); added `validateLogTimeRange` (`sessionValidation.ts`) and `updateStudySession` enabling editing of previous manual or timer logs while enforcing `end > start`, `start/end <= current time`, and zero overlaps with other logs. Re-verified `npx tsc --noEmit`, `npx vitest run` (`76` tests across `15` files and 3 timezones), and `npm run build`.
 - **2026-11-30 — Phase 4 Implemented & Verified:** Built Tab 2 (`TodoTab.tsx`, `TaskComposerModal.tsx`, `CalendarView.tsx`) plus `taskSplit.ts` and `icsExport.ts`; added user-scoped `updateTask`, `createMultiDayPlan`, `updateMultiDayPlan`, and `deleteMultiDayPlan` store actions with per-entity tombstones/dirty sync tracking; wired `TodoTab` into `App.tsx`; verified `npx tsc --noEmit`, `npx vitest run` (`90` tests across `18` files and 3 timezones + 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
+- **2026-11-30 — Phase 5 Implemented & Verified:** Built Tab 3 (`HabitsTab.tsx`, `ConsistencyHeatmap.tsx`, `HabitComposerModal.tsx`, `habitOptions.ts`) and `habitStats.ts`; added `updateHabit` & `deleteHabit` store actions with tombstones and defensive normalization; refined deterministic per-date `completedDateUpdatedAt` merging (`merge.ts`) and stale-push convergence (`worker/sync.ts`); wired `HabitsTab` into `App.tsx`; verified `npx tsc --noEmit`, `npx vitest run` (`100` tests across `20` files and 3 timezones + 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Wait for the user's explicit go-ahead to start **Phase 5** (`Daily Habits, Streak Engine & 5-Step Consistency Heatmap`).
+Wait for the user's explicit go-ahead to start **Phase 6** (`Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit`).

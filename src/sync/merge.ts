@@ -66,12 +66,14 @@ export function mergeHabitRecords(existing: Habit, incoming: Habit): Habit {
   const incomingUpdated = incoming.updatedAt ?? incoming.createdAt ?? 0;
   const metadataSource = incomingUpdated >= existingUpdated ? incoming : existing;
 
-  const allDates = new Set<LogicalDate>([
-    ...Object.keys(existing.completedDates ?? {}),
-    ...Object.keys(incoming.completedDates ?? {}),
-    ...Object.keys(existing.completedDateUpdatedAt ?? {}),
-    ...Object.keys(incoming.completedDateUpdatedAt ?? {}),
-  ]);
+  const allDates = Array.from(
+    new Set<LogicalDate>([
+      ...Object.keys(existing.completedDates ?? {}),
+      ...Object.keys(incoming.completedDates ?? {}),
+      ...Object.keys(existing.completedDateUpdatedAt ?? {}),
+      ...Object.keys(incoming.completedDateUpdatedAt ?? {}),
+    ]),
+  ).sort();
 
   const completedDates: Record<LogicalDate, boolean> = {};
   const completedDateUpdatedAt: Record<LogicalDate, number> = {};
@@ -105,13 +107,14 @@ export function mergeHabitRecords(existing: Habit, incoming: Habit): Habit {
     }
   }
 
-  return {
+  const merged: Habit = {
     ...metadataSource,
     updatedAt: Math.max(existingUpdated, incomingUpdated),
-    deletedAt: undefined,
     completedDates,
     completedDateUpdatedAt,
   };
+  delete merged.deletedAt;
+  return merged;
 }
 
 export interface EnvelopeMergeResult {
@@ -594,10 +597,16 @@ export function applyRemoteEnvelopesToCollections(
         break;
       }
       case 'habit': {
+        const incomingHabit = merged.data as Habit | null;
         next.habits =
-          deleted || !merged.data
+          deleted || !incomingHabit
             ? removeById(next.habits, remote.entityId)
-            : upsertById(next.habits, merged.data as Habit);
+            : upsertById(next.habits, {
+                ...incomingHabit,
+                completedDates: incomingHabit.completedDates ?? {},
+                completedDateUpdatedAt: incomingHabit.completedDateUpdatedAt ?? {},
+                updatedAt: merged.updatedAt,
+              });
         break;
       }
       case 'dday': {

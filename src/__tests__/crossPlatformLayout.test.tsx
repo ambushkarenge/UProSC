@@ -387,6 +387,30 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           }),
         ).toBeInTheDocument();
 
+        // Phase 5: New Habit composer stays viewport-bounded & habit check-in updates Ring 3 + 5-step heatmap
+        fireEvent.click(screen.getByRole('button', { name: 'New Habit' }));
+        const habitDialog = screen.getByRole('dialog', { name: 'New Habit' });
+        expect(habitDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        fireEvent.click(
+          screen.getByRole('button', { name: '+ Morning Review' }),
+        );
+        fireEvent.click(
+          screen.getByRole('checkbox', {
+            name: 'Mark "Morning Review" complete',
+          }),
+        );
+        expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
+          'Ring 3: 1/1 (100%)',
+        );
+        expect(
+          screen.getByRole('grid', { name: 'Daily habit consistency grid' }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByTestId('heatmap-day-inspector'),
+        ).toBeInTheDocument();
+
         // Launcher popover stays viewport-bounded on narrow portrait & short landscape
         fireEvent.click(
           screen.getByRole('button', { name: 'Open app launcher' }),
@@ -470,9 +494,10 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
             DEFAULT_LOCAL_USER_ID,
           );
         });
-        // New user profile starts clean without leaking User 1's tasks or sessions
+        // New user profile starts clean without leaking User 1's tasks, habits, or sessions
         expect(useAppStore.getState().sessions).toHaveLength(0);
         expect(useAppStore.getState().tasks).toHaveLength(0);
+        expect(useAppStore.getState().habits).toHaveLength(0);
 
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(
