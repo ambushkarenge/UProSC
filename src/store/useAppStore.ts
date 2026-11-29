@@ -15,6 +15,7 @@ import type {
   DirtyEntityRef,
   Habit,
   LogicalDate,
+  MultiDayTaskPlan,
   SessionActivityType,
   StudySession,
   Subject,
@@ -24,6 +25,10 @@ import type {
 } from '../types/domain';
 import { splitSessionByLogicalDay } from '../utils/date';
 import { validateLogTimeRange } from '../utils/sessionValidation';
+import {
+  type MultiDayPlanDraftInput,
+  buildMultiDayPlanAndTasks,
+} from '../utils/taskSplit';
 import { getActiveUserIdSync, setActiveProfileId } from './accountManager';
 import {
   DEFAULT_LOCAL_USER_ID,
@@ -149,8 +154,35 @@ export interface AppStoreState extends PersistedAppData {
   addTask: (
     input: Omit<TodoTask, 'id' | 'completed'> & { completed?: boolean },
   ) => TodoTask;
+  updateTask: (
+    taskId: string,
+    patch: Partial<
+      Pick<
+        TodoTask,
+        | 'title'
+        | 'logicalDate'
+        | 'completed'
+        | 'priority'
+        | 'unitTarget'
+        | 'unitLabel'
+        | 'scheduledTime'
+      >
+    >,
+  ) => void;
   toggleTask: (taskId: string) => void;
   deleteTask: (taskId: string) => void;
+  createMultiDayPlan: (input: MultiDayPlanDraftInput) => {
+    plan: MultiDayTaskPlan;
+    tasks: TodoTask[];
+  };
+  updateMultiDayPlan: (
+    planId: string,
+    input: MultiDayPlanDraftInput,
+  ) => {
+    plan: MultiDayTaskPlan;
+    tasks: TodoTask[];
+  } | null;
+  deleteMultiDayPlan: (planId: string) => void;
   addHabit: (input: { name: string; icon: string; color: string }) => Habit;
   toggleHabitDate: (habitId: string, logicalDate: LogicalDate) => void;
   toggleArchiveHabit: (habitId: string) => void;
@@ -869,12 +901,33 @@ export const useAppStore = create<AppStoreState>()(
 
       addTask: (input) => {
         const now = Date.now();
+        const trimmedTime = input.scheduledTime?.trim();
+        const hasUnits =
+          typeof input.unitTarget === 'number' &&
+          Number.isFinite(input.unitTarget) &&
+          input.unitTarget > 0;
+        const trimmedUnitLabel = input.unitLabel?.trim();
         const created: TodoTask = {
           ...input,
           id: createId('task'),
+          title: input.title.trim(),
           completed: input.completed ?? false,
           updatedAt: now,
+          ...(trimmedTime ? { scheduledTime: trimmedTime } : {}),
+          ...(hasUnits
+            ? {
+                unitTarget: Math.round(input.unitTarget!),
+                unitLabel: trimmedUnitLabel || 'units',
+              }
+            : {}),
         };
+        if (!trimmedTime) {
+          delete created.scheduledTime;
+        }
+        if (!hasUnits) {
+          delete created.unitTarget;
+          delete created.unitLabel;
+        }
         set((state) => ({
           tasks: [...state.tasks, created],
           stateUpdatedAt: now,
@@ -887,6 +940,69 @@ export const useAppStore = create<AppStoreState>()(
           ),
         }));
         return created;
+      },
+
+      updateTask: (taskId, patch) => {
+        const now = Date.now();
+        set((state) => {
+          let updated = false;
+          const nextTasks = state.tasks.map((task) => {
+            if (task.id !== taskId) return task;
+            updated = true;
+            const next: TodoTask = {
+              ...task,
+              ...patch,
+              title:
+                patch.title !== undefined ? patch.title.trim() : task.title,
+              updatedAt: now,
+            };
+
+            if ('scheduledTime' in patch) {
+              const trimmedTime = patch.scheduledTime?.trim();
+              if (trimmedTime) {
+                next.scheduledTime = trimmedTime;
+              } else {
+                delete next.scheduledTime;
+              }
+            }
+
+            if ('unitTarget' in patch) {
+              if (
+                typeof patch.unitTarget === 'number' &&
+                Number.isFinite(patch.unitTarget) &&
+                patch.unitTarget > 0
+              ) {
+                next.unitTarget = Math.round(patch.unitTarget);
+                const label =
+                  'unitLabel' in patch
+                    ? patch.unitLabel?.trim()
+                    : next.unitLabel?.trim();
+                next.unitLabel = label || 'units';
+              } else {
+                delete next.unitTarget;
+                delete next.unitLabel;
+              }
+            } else if ('unitLabel' in patch) {
+              const label = patch.unitLabel?.trim();
+              if (next.unitTarget !== undefined) {
+                next.unitLabel = label || 'units';
+              } else {
+                delete next.unitLabel;
+              }
+            }
+
+            return next;
+          });
+
+          if (!updated) return state;
+
+          return {
+            tasks: nextTasks,
+            stateUpdatedAt: now,
+            tombstones: withoutTombstone(state.tombstones, 'task', taskId),
+            dirtyEntities: withDirtyMark(state.dirtyEntities, 'task', taskId, now),
+          };
+        });
       },
 
       toggleTask: (taskId) => {
@@ -910,6 +1026,158 @@ export const useAppStore = create<AppStoreState>()(
           tombstones: withTombstone(state.tombstones, 'task', taskId, now),
           dirtyEntities: withDirtyMark(state.dirtyEntities, 'task', taskId, now),
         }));
+      },
+
+      createMultiDayPlan: (input) => {
+        const now = Date.now();
+        const { plan, tasks: createdTasks } = buildMultiDayPlanAndTasks(input, {
+          nowMs: now,
+          createId,
+        });
+
+        set((state) => {
+          let nextDirty = withDirtyMark(
+            state.dirtyEntities,
+            'multiDayPlan',
+            plan.id,
+            now,
+          );
+          let nextTombstones = withoutTombstone(
+            state.tombstones,
+            'multiDayPlan',
+            plan.id,
+          );
+
+          for (const task of createdTasks) {
+            nextDirty = withDirtyMark(nextDirty, 'task', task.id, now);
+            nextTombstones = withoutTombstone(nextTombstones, 'task', task.id);
+          }
+
+          return {
+            multiDayPlans: [...state.multiDayPlans, plan],
+            tasks: [...state.tasks, ...createdTasks],
+            stateUpdatedAt: now,
+            tombstones: nextTombstones,
+            dirtyEntities: nextDirty,
+          };
+        });
+
+        return { plan, tasks: createdTasks };
+      },
+
+      updateMultiDayPlan: (planId, input) => {
+        const current = get();
+        const existingPlan = current.multiDayPlans.find((p) => p.id === planId);
+        if (!existingPlan) {
+          return null;
+        }
+
+        const now = Date.now();
+        const existingLinkedTasks = current.tasks.filter(
+          (task) => task.parentMultiDayId === planId,
+        );
+        const { plan, tasks: nextLinkedTasks } = buildMultiDayPlanAndTasks(
+          input,
+          {
+            planId,
+            existingTasks: existingLinkedTasks,
+            nowMs: now,
+            createId,
+          },
+        );
+
+        const keptTaskIds = new Set(nextLinkedTasks.map((task) => task.id));
+        const removedTasks = existingLinkedTasks.filter(
+          (task) => !keptTaskIds.has(task.id),
+        );
+
+        set((state) => {
+          let nextDirty = withDirtyMark(
+            state.dirtyEntities,
+            'multiDayPlan',
+            plan.id,
+            now,
+          );
+          let nextTombstones = withoutTombstone(
+            state.tombstones,
+            'multiDayPlan',
+            plan.id,
+          );
+
+          for (const removed of removedTasks) {
+            nextTombstones = withTombstone(
+              nextTombstones,
+              'task',
+              removed.id,
+              now,
+            );
+            nextDirty = withDirtyMark(nextDirty, 'task', removed.id, now);
+          }
+
+          for (const task of nextLinkedTasks) {
+            nextTombstones = withoutTombstone(nextTombstones, 'task', task.id);
+            nextDirty = withDirtyMark(nextDirty, 'task', task.id, now);
+          }
+
+          const remainingOtherTasks = state.tasks.filter(
+            (task) => task.parentMultiDayId !== planId,
+          );
+
+          return {
+            multiDayPlans: state.multiDayPlans.map((p) =>
+              p.id === planId ? plan : p,
+            ),
+            tasks: [...remainingOtherTasks, ...nextLinkedTasks],
+            stateUpdatedAt: now,
+            tombstones: nextTombstones,
+            dirtyEntities: nextDirty,
+          };
+        });
+
+        return { plan, tasks: nextLinkedTasks };
+      },
+
+      deleteMultiDayPlan: (planId) => {
+        const now = Date.now();
+        set((state) => {
+          const removedTasks = state.tasks.filter(
+            (task) => task.parentMultiDayId === planId,
+          );
+          let nextDirty = withDirtyMark(
+            state.dirtyEntities,
+            'multiDayPlan',
+            planId,
+            now,
+          );
+          let nextTombstones = withTombstone(
+            state.tombstones,
+            'multiDayPlan',
+            planId,
+            now,
+          );
+
+          for (const task of removedTasks) {
+            nextTombstones = withTombstone(
+              nextTombstones,
+              'task',
+              task.id,
+              now,
+            );
+            nextDirty = withDirtyMark(nextDirty, 'task', task.id, now);
+          }
+
+          return {
+            multiDayPlans: state.multiDayPlans.filter(
+              (plan) => plan.id !== planId,
+            ),
+            tasks: state.tasks.filter(
+              (task) => task.parentMultiDayId !== planId,
+            ),
+            stateUpdatedAt: now,
+            tombstones: nextTombstones,
+            dirtyEntities: nextDirty,
+          };
+        });
       },
 
       addHabit: ({ name, icon, color }) => {

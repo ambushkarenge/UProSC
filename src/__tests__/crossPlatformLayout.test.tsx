@@ -340,7 +340,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Finish & Save' }));
         expect(useAppStore.getState().sessions).toHaveLength(1);
 
-        // Interactive tab switching works across all 3 tabs
+        // Interactive tab switching works across all 3 tabs + Phase 4 To-Do workflows across portrait & landscape
         fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
         expect(screen.getByRole('tab', { name: 'To-Do' })).toHaveAttribute(
           'aria-selected',
@@ -351,6 +351,34 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
             name: 'Daily Tasks, Multi-Day Split & Calendar',
           }),
         ).toBeInTheDocument();
+
+        // New Task / Multi-Day Composer Modal stays viewport-bounded across all 8 profiles
+        fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
+        const taskDialog = screen.getByRole('dialog', { name: 'New Task' });
+        expect(taskDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        // Quick-add task, toggle complete -> Ring 2 updates, and Calendar collapses/expands cleanly
+        fireEvent.change(screen.getByLabelText('Quick add task title'), {
+          target: { value: 'Profile Check Task' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+        fireEvent.click(
+          screen.getByRole('checkbox', {
+            name: 'Mark "Profile Check Task" complete',
+          }),
+        );
+        expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+          'Ring 2: 1/1 (100%)',
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Collapse calendar' }),
+        );
+        expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Expand calendar' }),
+        );
+        expect(screen.getByRole('grid')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
         expect(

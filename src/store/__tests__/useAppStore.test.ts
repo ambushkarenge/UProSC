@@ -547,4 +547,69 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
     expect(await idbStorage.getItem(STORE_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(ACTIVE_TIMER_MIRROR_KEY)).toBeNull();
   });
+
+  it('supports task editing and MultiDayTaskPlan creation, rebalancing with tombstones, and deletion isolated per user', async () => {
+    const store = useAppStore.getState();
+
+    const { plan, tasks: createdSlices } = store.createMultiDayPlan({
+      title: 'Linear Algebra',
+      startDate: '2026-11-28',
+      endDate: '2026-11-30',
+      priority: 'high',
+      splitEvenly: true,
+      totalUnits: 10,
+      unitLabel: 'chapters',
+    });
+
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(1);
+    expect(useAppStore.getState().tasks).toHaveLength(3);
+    expect(createdSlices.map((t) => t.unitTarget)).toEqual([4, 3, 3]);
+    expect(
+      useAppStore.getState().dirtyEntities[`multiDayPlan:${plan.id}`],
+    ).toBeDefined();
+
+    // Mark Day 1 complete, update Day 2 title/time, then shrink plan to 2 days (Nov 28-29)
+    store.toggleTask(createdSlices[0].id);
+    store.updateTask(createdSlices[1].id, {
+      scheduledTime: '08:30',
+      unitTarget: 5,
+    });
+    expect(
+      useAppStore.getState().tasks.find((t) => t.id === createdSlices[1].id)
+        ?.scheduledTime,
+    ).toBe('08:30');
+
+    const rebalanced = store.updateMultiDayPlan(plan.id, {
+      title: 'Linear Algebra Revised',
+      startDate: '2026-11-28',
+      endDate: '2026-11-29',
+      priority: 'medium',
+      splitEvenly: true,
+      totalUnits: 10,
+      unitLabel: 'chapters',
+    });
+
+    expect(rebalanced?.tasks).toHaveLength(2);
+    expect(rebalanced?.tasks[0].completed).toBe(true);
+    // Removed 3rd slice must emit a tombstone for cross-device sync
+    expect(
+      useAppStore.getState().tombstones[`task:${createdSlices[2].id}`],
+    ).toBeDefined();
+
+    // Switching to another profile starts with 0 tasks and 0 plans
+    const otherProfile = await createLocalProfileAndSwitch('Other Student');
+    expect(useAppStore.getState().activeUserId).toBe(otherProfile.id);
+    expect(useAppStore.getState().tasks).toHaveLength(0);
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(0);
+
+    // Switch back and delete multi-day plan -> tombstones plan & remaining slices
+    await switchToUserProfile(DEFAULT_LOCAL_USER_ID);
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(1);
+    useAppStore.getState().deleteMultiDayPlan(plan.id);
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(0);
+    expect(useAppStore.getState().tasks).toHaveLength(0);
+    expect(
+      useAppStore.getState().tombstones[`multiDayPlan:${plan.id}`],
+    ).toBeDefined();
+  });
 });

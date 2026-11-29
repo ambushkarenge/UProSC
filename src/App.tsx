@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { CheckSquare, Flame, Timer } from 'lucide-react';
 import { AppHeader } from './components/Header/AppHeader';
 import { TimerTab } from './features/timer/TimerTab';
+import { TodoTab } from './features/todo/TodoTab';
 import {
   initializeAppPersistence,
   teardownAppPersistence,
@@ -140,6 +141,14 @@ export function App() {
             aria-labelledby="tab-timer"
           >
             <TimerTab />
+          </section>
+        ) : activeTab === 'todo' ? (
+          <section
+            id="panel-todo"
+            role="tabpanel"
+            aria-labelledby="tab-todo"
+          >
+            <TodoTab />
           </section>
         ) : (
           <section

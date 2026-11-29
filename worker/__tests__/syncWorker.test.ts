@@ -677,4 +677,186 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
     expect(sleepSess?.data?.activityType).toBe('activity');
     expect(sleepSess?.data?.activityLabel).toBe('Sleep');
   });
+
+  it('syncs MultiDayTaskPlans and TodoTasks across user devices and isolates from other accounts', async () => {
+    const { db } = createMockD1();
+    const env: WorkerEnv = { DB: db };
+
+    const regA = await worker.fetch(
+      new Request('https://uprosc.example/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'todo_user_a', password: 'password123' }),
+      }),
+      env,
+    );
+    const cookieA = extractCookieValue(regA.headers.get('Set-Cookie'));
+    const userA = ((await regA.json()) as { user: { id: string } }).user;
+
+    const regB = await worker.fetch(
+      new Request('https://uprosc.example/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'todo_user_b', password: 'password123' }),
+      }),
+      env,
+    );
+    const cookieB = extractCookieValue(regB.headers.get('Set-Cookie'));
+    const userB = ((await regB.json()) as { user: { id: string } }).user;
+
+    // Device 1 pushes a MultiDayTaskPlan + 2 slice tasks
+    const push1 = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookieA,
+          'X-UProSC-User-Id': userA.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: 0,
+          changes: [
+            {
+              entityType: 'multiDayPlan',
+              entityId: 'plan-1',
+              updatedAt: 1000,
+              deletedAt: null,
+              data: {
+                id: 'plan-1',
+                title: 'Essay Draft',
+                startDate: '2026-11-29',
+                endDate: '2026-11-30',
+                totalUnits: 1000,
+                unitLabel: 'words',
+                splitEvenly: true,
+                priority: 'high',
+                updatedAt: 1000,
+              },
+            },
+            {
+              entityType: 'task',
+              entityId: 'task-s1',
+              updatedAt: 1000,
+              deletedAt: null,
+              data: {
+                id: 'task-s1',
+                title: 'Essay Draft',
+                logicalDate: '2026-11-29',
+                completed: false,
+                priority: 'high',
+                parentMultiDayId: 'plan-1',
+                sliceIndex: 1,
+                sliceTotal: 2,
+                unitTarget: 500,
+                unitLabel: 'words',
+                scheduledTime: '09:00',
+                updatedAt: 1000,
+              },
+            },
+            {
+              entityType: 'task',
+              entityId: 'task-s2',
+              updatedAt: 1000,
+              deletedAt: null,
+              data: {
+                id: 'task-s2',
+                title: 'Essay Draft',
+                logicalDate: '2026-11-30',
+                completed: false,
+                priority: 'high',
+                parentMultiDayId: 'plan-1',
+                sliceIndex: 2,
+                sliceTotal: 2,
+                unitTarget: 500,
+                unitLabel: 'words',
+                updatedAt: 1000,
+              },
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(push1.status).toBe(200);
+
+    // Device 2 pulls User A's plan + tasks and marks task-s1 done + tombstones task-s2
+    const pull2 = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookieA,
+          'X-UProSC-User-Id': userA.id,
+        },
+        body: JSON.stringify({ sinceRevision: 0, changes: [] }),
+      }),
+      env,
+    );
+    const pull2Body = (await pull2.json()) as {
+      serverRevision: number;
+      entities: Array<{ entityType: string; entityId: string }>;
+    };
+    expect(pull2Body.entities).toHaveLength(3);
+
+    const push2 = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookieA,
+          'X-UProSC-User-Id': userA.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: pull2Body.serverRevision,
+          changes: [
+            {
+              entityType: 'task',
+              entityId: 'task-s1',
+              updatedAt: 2500,
+              deletedAt: null,
+              data: {
+                id: 'task-s1',
+                title: 'Essay Draft',
+                logicalDate: '2026-11-29',
+                completed: true,
+                priority: 'high',
+                parentMultiDayId: 'plan-1',
+                sliceIndex: 1,
+                sliceTotal: 2,
+                unitTarget: 500,
+                unitLabel: 'words',
+                scheduledTime: '09:00',
+                updatedAt: 2500,
+              },
+            },
+            {
+              entityType: 'task',
+              entityId: 'task-s2',
+              updatedAt: 2600,
+              deletedAt: 2600,
+              data: null,
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(push2.status).toBe(200);
+
+    // User B sees 0 tasks & 0 plans
+    const pullB = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookieB,
+          'X-UProSC-User-Id': userB.id,
+        },
+        body: JSON.stringify({ sinceRevision: 0, changes: [] }),
+      }),
+      env,
+    );
+    const bodyB = (await pullB.json()) as { entities: unknown[] };
+    expect(bodyB.entities).toEqual([]);
+  });
 });

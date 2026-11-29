@@ -577,14 +577,20 @@ export function applyRemoteEnvelopesToCollections(
         next.tasks =
           deleted || !merged.data
             ? removeById(next.tasks, remote.entityId)
-            : upsertById(next.tasks, merged.data as TodoTask);
+            : upsertById(next.tasks, {
+                ...(merged.data as TodoTask),
+                updatedAt: merged.updatedAt,
+              });
         break;
       }
       case 'multiDayPlan': {
         next.multiDayPlans =
           deleted || !merged.data
             ? removeById(next.multiDayPlans, remote.entityId)
-            : upsertById(next.multiDayPlans, merged.data as MultiDayTaskPlan);
+            : upsertById(next.multiDayPlans, {
+                ...(merged.data as MultiDayTaskPlan),
+                updatedAt: merged.updatedAt,
+              });
         break;
       }
       case 'habit': {

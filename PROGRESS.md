@@ -1,6 +1,6 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 3C Complete — Paused before Phase 4 (To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration)** (awaiting user's explicit go-ahead to start Phase 4).  
+**Current Status:** **Phase 4 Complete — Paused before Phase 5 (Daily Habits, Streak Engine & 5-Step Consistency Heatmap)** (awaiting user's explicit go-ahead to start Phase 5).  
 **Last Updated:** 2026-11-30
 
 ---
@@ -54,11 +54,17 @@
   - Extended `src/types/domain.ts`, `src/sync/types.ts`, `src/utils/date.ts` (`formatDateTimeLocalValue`, `parseDateTimeLocalValue`, session metadata splitting), `src/utils/sessionValidation.ts` (`validateLogTimeRange`, `findOverlappingSession`), `src/store/useAppStore.ts`, `src/store/accountManager.ts`, `src/sync/merge.ts`, and `worker/sync.ts`: `lastSelectedSubjectId` persistence/restoration, `Subject.sortOrder` & `reorderSubjects`, `StudySession` `subjectName`/`subjectColor` snapshot preservation across archive/delete, `dDayGoals: DDayGoal[]` with single `isMain` Main D-Day support & per-ID D1 sync, `createManualLogEntry`, and `updateStudySession` (enforcing `end > start`, `<= nowMs`, max 24h, and no overlaps with other logs)
   - Upgraded `src/features/timer/ManualLogModal.tsx` (creating Study/Sleep/Gym/Other entries + editing previous manual or timer logs), `src/features/timer/SubjectManager.tsx` (drag/drop + Move Up/Down reordering, icon-only `Play`, draft validation), `src/features/timer/DDayTracker.tsx` (multiple goals, single Main D-Day star toggle, `0h` date-only milestones), `src/features/timer/BehavioralCompanion.tsx`, `src/utils/score.ts`, `src/utils/behavioral.ts`, `src/utils/focusAnalytics.ts` (`computeDayAuditBreakdown`, `resolveSessionDisplayMeta`), and `src/features/timer/FocusAnalytics.tsx` (Day-Audit breakdown, combined 5a–5a Timeline, `Manual Log` trigger, and editable logged entries across range)
   - Tests added/updated: `src/utils/__tests__/score.test.ts`, `src/utils/__tests__/behavioral.test.ts`, `src/utils/__tests__/focusAnalytics.test.ts`, `src/utils/__tests__/sessionValidation.test.ts`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/features/timer/__tests__/TimerTab.test.tsx`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`
+- **Phase 4 Implemented Files & Features:**
+  - `src/utils/taskSplit.ts` (inclusive local date-range expansion up to `365` days, remainder-balanced `distributeUnitsEvenly`, `buildMultiDayPlanAndTasks` supporting split slices or deadline spans while preserving existing completed slices on rebalance, `formatTaskSliceSummary`, `sortTasksForDisplay`, and `formatMultiDaySplitPreview`)
+  - `src/utils/icsExport.ts` (RFC 5545 `.ics` generator with CRLF `\r\n` endings, UTF-8 byte-aware 75-octet `foldIcsLine`, `escapeIcsText`, all-day exclusive `DTEND;VALUE=DATE`, timed `HH:mm` floating local events with midnight rollover, D-Day milestone events, and `downloadIcsFile` `Blob` download)
+  - `src/features/todo/TodoTab.tsx`, `src/features/todo/TaskComposerModal.tsx`, and `src/features/todo/CalendarView.tsx` (5:00 AM Today logical-date anchoring feeding Ring 2 & Productivity Score, quick-add priority bar, All/Active/Done filtering, One-Time & Multi-Day Split composer modal with live split preview, Multi-Day Plans summary with rebalance/delete, collapsible Monthly & Weekly CSS Grid Calendar showing task loads, multi-day spans, and D-Day markers, plus one-click `.ics` export)
+  - Extended `src/store/useAppStore.ts` (`updateTask`, `createMultiDayPlan`, `updateMultiDayPlan`, `deleteMultiDayPlan` with per-entity `updatedAt` / `deletedAt` tombstones and user-scoped dirty tracking), `src/sync/merge.ts` (preserving `updatedAt` on merged `task` and `multiDayPlan` records), and wired `TodoTab` into `src/App.tsx`
+  - Tests added/updated: `src/utils/__tests__/taskSplit.test.ts`, `src/utils/__tests__/icsExport.test.ts`, `src/features/todo/__tests__/TodoTab.test.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted and Next.js `.gitignore` replaced.
-- **Verified Local Toolchain & Phase 3C Checks:**
+- **Verified Local Toolchain & Phase 4 Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`76` tests across `15` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
+  - `npx vitest run` passing (`90` tests across `18` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
   - `npm run build` passing (generates `dist/manifest.webmanifest`, `dist/sw.js` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
 
 ---
@@ -103,13 +109,13 @@
   - [x] Upgrade D-Day to multiple goals (`dDayGoals: DDayGoal[]`, backward-compatible sync) + support `targetStudyHours: 0` date-only milestones
   - [x] Manual Day-Audit logging modal (Study subjects + Sleep, Gym, Other; 5:00 AM splitting; Day-Audit Timeline + breakdown strictly isolated from Study Ring 1 / Goals / Streaks)
   - [x] Unit, sync/worker, component, and cross-platform Portrait & Landscape tests (`macOS`, `Windows`, `iOS`, `Android`) + `tsc`, `vitest`, and `build`
-- [ ] **Phase 4: To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration (Tab 2)**
-  - [ ] Today's Tasks (5:00 AM boundary) + priority tags + Ring 2 sync (scoped per user & syncable)
-  - [ ] One-Time & Multi-Day tasks with *"Split Evenly Across Days"* + unit tests
-  - [ ] Collapsible Monthly & Weekly Calendar view with task loads, spans, deadlines & D-Day
-  - [ ] One-click RFC 5545 `.ics` export + unit tests
-  - [ ] Per-entity `updatedAt` / `deletedAt` delta-sync wiring for tasks & multi-day plans
-  - [ ] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
+- [x] **Phase 4: To-Do List, Multi-Day Auto-Split & Calendar / `.ics` Integration (Tab 2)**
+  - [x] Today's Tasks (5:00 AM boundary) + priority tags + Ring 2 sync (scoped per user & syncable)
+  - [x] One-Time & Multi-Day tasks with *"Split Evenly Across Days"* + unit tests
+  - [x] Collapsible Monthly & Weekly Calendar view with task loads, spans, deadlines & D-Day
+  - [x] One-click RFC 5545 `.ics` export + unit tests
+  - [x] Per-entity `updatedAt` / `deletedAt` delta-sync wiring for tasks & multi-day plans
+  - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
 - [ ] **Phase 5: Daily Habits, Streak Engine & 5-Step Consistency Heatmap (Tab 3)**
   - [ ] Daily habits checklist (custom icons/colors, edit/archive) + Ring 3 sync (scoped per user & syncable)
   - [ ] Current Streak & Best Streak engine (5:00 AM aware) + unit tests
@@ -151,8 +157,9 @@
 
 - **2026-11-29 — Phase 3C Implemented & Verified:** Fixed header/nav z-index overlap (`header` `z-40`, popovers `z-50`, `nav` `z-20 md:z-10`); added `ModalDialog` and streamlined `TimerTab` around Timer + Subjects + non-interrupting Goals / Analytics / Manual Log modals; added icon-only subject quick-start `Play`, `lastSelectedSubjectId` persistence, and `StudySession` subject metadata snapshots; hid number spinners and added string-draft validation (`parseNumericDraft`); upgraded `DDayTracker` & D1 sync to multi-goal `dDayGoals` with `0h` date-only milestones; added `ManualLogModal` & `computeDayAuditBreakdown` for 24-hour Day-Audit logging strictly isolated from Study Ring 1, D-Day hours, and Study Streaks. Verified `npx tsc --noEmit`, `npx vitest run` (`71` tests across `14` files and 3 timezones), and `npm run build`.
 - **2026-11-30 — Phase 3C Follow-Up Enhancements Implemented & Verified:** Added `Subject.sortOrder` + `reorderSubjects` (Move Up/Down + drag-and-drop) synced via D1; added single Main D-Day goal designation (`isMain` + `setMainDDayGoal` star toggle + `TimerTab` pill badge & behavioral prioritization); consolidated Manual Log trigger solely inside `FocusAnalytics` (returning smoothly to Analytics on save/cancel); added `validateLogTimeRange` (`sessionValidation.ts`) and `updateStudySession` enabling editing of previous manual or timer logs while enforcing `end > start`, `start/end <= current time`, and zero overlaps with other logs. Re-verified `npx tsc --noEmit`, `npx vitest run` (`76` tests across `15` files and 3 timezones), and `npm run build`.
+- **2026-11-30 — Phase 4 Implemented & Verified:** Built Tab 2 (`TodoTab.tsx`, `TaskComposerModal.tsx`, `CalendarView.tsx`) plus `taskSplit.ts` and `icsExport.ts`; added user-scoped `updateTask`, `createMultiDayPlan`, `updateMultiDayPlan`, and `deleteMultiDayPlan` store actions with per-entity tombstones/dirty sync tracking; wired `TodoTab` into `App.tsx`; verified `npx tsc --noEmit`, `npx vitest run` (`90` tests across `18` files and 3 timezones + 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Wait for the user's explicit go-ahead to start **Phase 4** (`To-Do List, Multi-Day Auto-Split & Calendar / .ics Integration`).
+Wait for the user's explicit go-ahead to start **Phase 5** (`Daily Habits, Streak Engine & 5-Step Consistency Heatmap`).

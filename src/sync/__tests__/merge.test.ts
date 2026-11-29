@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ACTIVE_TIMER } from '../../store/useAppStore';
-import type { Habit, StudySession, Subject } from '../../types/domain';
+import type {
+  Habit,
+  MultiDayTaskPlan,
+  StudySession,
+  Subject,
+  TodoTask,
+} from '../../types/domain';
 import {
   applyRemoteEnvelopesToCollections,
   buildSyncChangesFromCollections,
@@ -369,5 +375,86 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
     expect(merged.subjects.map((s) => s.id)).toEqual(['s-a', 's-b']);
     expect(merged.dDayGoals.find((g) => g.id === 'g1')?.isMain).toBe(false);
     expect(merged.dDayGoals.find((g) => g.id === 'g2')?.isMain).toBe(true);
+  });
+
+  it('syncs dirty TodoTasks and MultiDayTaskPlans and propagates deletions via tombstones', () => {
+    const plan: MultiDayTaskPlan = {
+      id: 'plan-1',
+      title: 'Bio Split',
+      startDate: '2026-11-28',
+      endDate: '2026-11-30',
+      totalUnits: 30,
+      unitLabel: 'pages',
+      splitEvenly: true,
+      priority: 'high',
+      updatedAt: 2000,
+    };
+    const slice1: TodoTask = {
+      id: 'task-1',
+      title: 'Bio Split',
+      logicalDate: '2026-11-28',
+      completed: false,
+      priority: 'high',
+      parentMultiDayId: 'plan-1',
+      sliceIndex: 1,
+      sliceTotal: 3,
+      unitTarget: 10,
+      unitLabel: 'pages',
+      updatedAt: 2000,
+    };
+    const cleanTask: TodoTask = {
+      id: 'task-clean',
+      title: 'Clean Task',
+      logicalDate: '2026-11-29',
+      completed: false,
+      priority: 'low',
+      updatedAt: 1000,
+    };
+
+    const base = createEmptyCollections();
+    base.multiDayPlans = [plan];
+    base.tasks = [slice1, cleanTask];
+    base.dirtyEntities = {
+      [makeEntityKey('multiDayPlan', 'plan-1')]: {
+        entityType: 'multiDayPlan',
+        entityId: 'plan-1',
+        updatedAt: 2000,
+      },
+      [makeEntityKey('task', 'task-1')]: {
+        entityType: 'task',
+        entityId: 'task-1',
+        updatedAt: 2000,
+      },
+    };
+
+    const outgoing = buildSyncChangesFromCollections(base);
+    expect(outgoing).toHaveLength(2);
+    expect(outgoing.map((e) => e.entityType).sort()).toEqual([
+      'multiDayPlan',
+      'task',
+    ]);
+
+    const remote: SyncEntityEnvelope[] = [
+      {
+        entityType: 'task',
+        entityId: 'task-1',
+        data: { ...slice1, completed: true, updatedAt: 4000 },
+        updatedAt: 4000,
+        deletedAt: null,
+      },
+      {
+        entityType: 'task',
+        entityId: 'task-clean',
+        data: null,
+        updatedAt: 5000,
+        deletedAt: 5000,
+      },
+    ];
+
+    const merged = applyRemoteEnvelopesToCollections(base, remote);
+    expect(merged.tasks).toHaveLength(1);
+    expect(merged.tasks[0].id).toBe('task-1');
+    expect(merged.tasks[0].completed).toBe(true);
+    expect(merged.tombstones['task:task-clean']?.deletedAt).toBe(5000);
   });
 });

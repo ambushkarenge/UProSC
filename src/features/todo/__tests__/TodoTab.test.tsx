@@ -1,0 +1,187 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../../App';
+import { useAppStore } from '../../../store/useAppStore';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  // 2026-11-30 03:30 AM local time -> 5:00 AM logical study day is 2026-11-29
+  vi.setSystemTime(new Date(2026, 10, 30, 3, 30, 0));
+  localStorage.clear();
+  useAppStore.getState().resetAllData();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', () => {
+  it('anchors Today to the 5:00 AM logical study day and updates Ring 2 & Productivity Score on check-off', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+    expect(screen.getByText('Study Day: Nov 29')).toBeInTheDocument();
+    expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+      'Ring 2: 0/0 (0%)',
+    );
+    expect(
+      screen.getByTestId('productivity-score-value'),
+    ).toHaveTextContent('0');
+
+    // Quick-add high-priority task for Today (2026-11-29)
+    fireEvent.change(screen.getByLabelText('Quick add task title'), {
+      target: { value: 'Practice Physics Set' },
+    });
+    const prioGroup = screen.getByRole('group', { name: 'Quick add priority' });
+    fireEvent.click(within(prioGroup).getByRole('button', { name: 'High' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(useAppStore.getState().tasks).toHaveLength(1);
+    expect(useAppStore.getState().tasks[0].logicalDate).toBe('2026-11-29');
+    expect(useAppStore.getState().tasks[0].priority).toBe('high');
+    expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+      'Ring 2: 0/1 (0%)',
+    );
+
+    // Check off task -> Ring 2 hits 100%, Score = 35% of 100 = 35
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Mark "Practice Physics Set" complete',
+      }),
+    );
+    expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+      'Ring 2: 1/1 (100%)',
+    );
+    expect(
+      screen.getByTestId('productivity-score-value'),
+    ).toHaveTextContent('35');
+
+    // Filter Done vs Active
+    const filterGroup = screen.getByRole('group', { name: 'Filter tasks' });
+    fireEvent.click(within(filterGroup).getByRole('button', { name: 'active' }));
+    expect(screen.queryByText('Practice Physics Set')).not.toBeInTheDocument();
+
+    fireEvent.click(within(filterGroup).getByRole('button', { name: 'done' }));
+    expect(screen.getByText('Practice Physics Set')).toBeInTheDocument();
+  });
+
+  it('creates a Multi-Day Split plan, previews division, shows calendar spans, edits, and deletes cleanly', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Multi-Day' }));
+    const modal = screen.getByRole('dialog', { name: 'New Multi-Day Plan' });
+
+    fireEvent.change(within(modal).getByLabelText('Task Title'), {
+      target: { value: 'Read Organic Chem' },
+    });
+    fireEvent.change(within(modal).getByLabelText('Start Date'), {
+      target: { value: '2026-11-28' },
+    });
+    fireEvent.change(within(modal).getByLabelText('End / Deadline Date'), {
+      target: { value: '2026-11-30' },
+    });
+    fireEvent.change(within(modal).getByLabelText('Total Units (optional)'), {
+      target: { value: '10' },
+    });
+    fireEvent.change(within(modal).getByLabelText('Unit Label'), {
+      target: { value: 'pages' },
+    });
+
+    expect(
+      within(modal).getByTestId('multiday-split-preview'),
+    ).toHaveTextContent('3 days · 4 pages for 1 day, then 3 pages/day');
+
+    fireEvent.click(within(modal).getByRole('button', { name: 'Create Plan' }));
+
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(1);
+    expect(useAppStore.getState().tasks).toHaveLength(3);
+
+    // Navigate calendar to Nov 30 and verify Day 3/3 · 3 pages appears
+    fireEvent.click(screen.getByTestId('calendar-day-2026-11-30'));
+    expect(
+      screen.getByRole('heading', { name: 'Tasks for Nov 30' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Day 3/3 · 3 pages')).toBeInTheDocument();
+
+    // Jump back to Today (Nov 29 -> Day 2/3 · 3 pages)
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to Today' }));
+    expect(screen.getByText('Day 2/3 · 3 pages')).toBeInTheDocument();
+
+    // Delete Multi-Day Plan removes both plan and all 3 slice tasks
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Delete multi-day plan Read Organic Chem',
+      }),
+    );
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(0);
+    expect(useAppStore.getState().tasks).toHaveLength(0);
+  });
+
+  it('supports collapsing/expanding Calendar, Month/Week toggling, D-Day markers, and .ics export', () => {
+    useAppStore.getState().addDDayGoal({
+      title: 'Finals',
+      targetDate: '2026-11-29',
+      targetStudyHours: 40,
+      isMain: true,
+    });
+    useAppStore.getState().addTask({
+      title: 'Mock Test',
+      logicalDate: '2026-11-29',
+      priority: 'high',
+      scheduledTime: '10:00',
+    });
+
+    const createObjectURL = vi.fn(() => 'blob:uprosc-ics');
+    const revokeObjectURL = vi.fn();
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+
+      // D-Day marker appears on selected date Nov 29
+      expect(screen.getByText('D-Day: Finals')).toBeInTheDocument();
+
+      // Switch Month -> Week (7 day cells)
+      const modeGroup = screen.getByRole('group', {
+        name: 'Calendar view mode',
+      });
+      fireEvent.click(within(modeGroup).getByRole('button', { name: 'Week' }));
+      const weekCells = screen.getAllByTestId(/^calendar-day-/);
+      expect(weekCells).toHaveLength(7);
+
+      // Collapse & expand calendar
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse calendar' }));
+      expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Expand calendar' }));
+      expect(screen.getByRole('grid')).toBeInTheDocument();
+
+      // Export .ics button creates Blob and triggers download
+      fireEvent.click(screen.getByRole('button', { name: 'Export .ics' }));
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText(/Exported 1 task & 1 D-Day goal to \.ics\./i),
+      ).toBeInTheDocument();
+    } finally {
+      clickSpy.mockRestore();
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
+  });
+});
