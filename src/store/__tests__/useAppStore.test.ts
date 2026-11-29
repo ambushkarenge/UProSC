@@ -229,6 +229,106 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
     expect(sleepSegs.every((s) => s.activityType === 'activity')).toBe(true);
   });
 
+  it('reorders subjects with sortOrder, enforces single Main D-Day goal, and edits logs with constraints', () => {
+    const store = useAppStore.getState();
+    const s1 = store.addSubject({ name: 'Math', color: '#f43f5e' });
+    const s2 = store.addSubject({ name: 'Physics', color: '#0ea5e9' });
+    const s3 = store.addSubject({ name: 'Chemistry', color: '#10b981' });
+
+    store.reorderSubjects([s3.id, s1.id, s2.id]);
+    expect(useAppStore.getState().subjects.map((s) => s.id)).toEqual([
+      s3.id,
+      s1.id,
+      s2.id,
+    ]);
+    expect(useAppStore.getState().subjects.map((s) => s.sortOrder)).toEqual([
+      0, 1, 2,
+    ]);
+
+    // Single Main D-Day enforcement
+    const g1 = store.addDDayGoal({
+      title: 'Midterm',
+      targetDate: '2026-12-05',
+      targetStudyHours: 20,
+      isMain: true,
+    });
+    const g2 = store.addDDayGoal({
+      title: 'Finals',
+      targetDate: '2026-12-20',
+      targetStudyHours: 80,
+      isMain: true,
+    });
+    expect(
+      useAppStore.getState().dDayGoals.find((g) => g.id === g1.id)?.isMain,
+    ).toBe(false);
+    expect(
+      useAppStore.getState().dDayGoals.find((g) => g.id === g2.id)?.isMain,
+    ).toBe(true);
+
+    store.setMainDDayGoal(g1.id);
+    expect(
+      useAppStore.getState().dDayGoals.find((g) => g.id === g1.id)?.isMain,
+    ).toBe(true);
+    expect(
+      useAppStore.getState().dDayGoals.find((g) => g.id === g2.id)?.isMain,
+    ).toBe(false);
+
+    // Edit log constraints (future time & overlap rejected; valid edit succeeds)
+    const nowMs = new Date(2026, 10, 29, 15, 0, 0).getTime();
+    const logA = store.logStudySession(
+      s1.id,
+      new Date(2026, 10, 29, 9, 0, 0).getTime(),
+      new Date(2026, 10, 29, 10, 0, 0).getTime(),
+    )[0];
+    store.logStudySession(
+      s2.id,
+      new Date(2026, 10, 29, 11, 0, 0).getTime(),
+      new Date(2026, 10, 29, 12, 0, 0).getTime(),
+    );
+
+    const overlapRes = store.updateStudySession(
+      logA.id,
+      {
+        activityType: 'study',
+        subjectId: s1.id,
+        startTime: new Date(2026, 10, 29, 9, 30, 0).getTime(),
+        endTime: new Date(2026, 10, 29, 11, 30, 0).getTime(),
+      },
+      nowMs,
+    );
+    expect(overlapRes.ok).toBe(false);
+
+    const futureRes = store.updateStudySession(
+      logA.id,
+      {
+        activityType: 'study',
+        subjectId: s1.id,
+        startTime: new Date(2026, 10, 29, 14, 0, 0).getTime(),
+        endTime: new Date(2026, 10, 29, 15, 30, 0).getTime(),
+      },
+      nowMs,
+    );
+    expect(futureRes.ok).toBe(false);
+
+    const validEdit = store.updateStudySession(
+      logA.id,
+      {
+        activityType: 'study',
+        subjectId: s3.id,
+        startTime: new Date(2026, 10, 29, 9, 15, 0).getTime(),
+        endTime: new Date(2026, 10, 29, 10, 45, 0).getTime(),
+      },
+      nowMs,
+    );
+    expect(validEdit.ok).toBe(true);
+    const edited = useAppStore
+      .getState()
+      .sessions.find((s) => s.id === logA.id);
+    expect(edited?.subjectId).toBe(s3.id);
+    expect(edited?.subjectName).toBe('Chemistry');
+    expect(edited?.durationSeconds).toBe(5400);
+  });
+
   it('migrates legacy single dDayGoal records into dDayGoals[] cleanly', async () => {
     const legacyEnvelope = {
       state: {

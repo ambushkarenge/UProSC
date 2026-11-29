@@ -49,6 +49,7 @@ export interface Subject extends SyncableRecord {
   color: string;
   dailyGoalMinutes: number;
   archived: boolean;
+  sortOrder?: number;
   createdAt: number;
 }
 
@@ -112,6 +113,7 @@ export interface DDayGoal extends SyncableRecord {
   title: string;
   targetDate: LogicalDate;
   targetStudyHours: number;
+  isMain?: boolean;
 }
 
 export interface UserSettingsData extends SyncableRecord {

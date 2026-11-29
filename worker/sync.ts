@@ -93,6 +93,7 @@ function sanitizeIncomingEnvelope(
       ...rawGoal,
       id: goalId,
       targetStudyHours: safeHours,
+      isMain: Boolean(rawGoal.isMain),
     } as SyncEntityEnvelope['data'];
   }
 

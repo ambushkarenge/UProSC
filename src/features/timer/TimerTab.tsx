@@ -8,9 +8,9 @@ import {
   Maximize2,
   Pause,
   Play,
-  PlusCircle,
   RotateCcw,
   Sparkles,
+  Star,
   Timer as TimerIcon,
   Volume2,
   VolumeX,
@@ -24,6 +24,7 @@ import {
   useTimestampTimer,
 } from '../../hooks/useTimestampTimer';
 import { useAppStore } from '../../store/useAppStore';
+import type { StudySession } from '../../types/domain';
 import {
   formatDurationCompact,
   formatLogicalDateShort,
@@ -69,6 +70,10 @@ export function TimerTab() {
   const [goalsModalOpen, setGoalsModalOpen] = useState(false);
   const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
   const [manualLogOpen, setManualLogOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<StudySession | null>(
+    null,
+  );
+  const [returnToAnalytics, setReturnToAnalytics] = useState(false);
   const [manualLogBanner, setManualLogBanner] = useState<string | null>(null);
 
   const {
@@ -128,18 +133,25 @@ export function TimerTab() {
     ],
   );
 
-  const nearestDDayBadge = useMemo(() => {
+  const featuredDDayGoal = useMemo(() => {
     if (dDayGoals.length === 0) return null;
-    const sorted = dDayGoals
-      .slice()
-      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
-    return computeDDayProgress({
+    const mainGoal = dDayGoals.find((g) => g.isMain);
+    const chosen =
+      mainGoal ??
+      dDayGoals
+        .slice()
+        .sort((a, b) => a.targetDate.localeCompare(b.targetDate))[0];
+    const progress = computeDDayProgress({
       logicalDate,
-      dDayGoal: sorted[0],
+      dDayGoal: chosen,
       sessions,
       activeTimer,
       nowMs,
-    }).badgeText;
+    });
+    return {
+      badgeText: progress.badgeText,
+      isMain: Boolean(chosen.isMain),
+    };
   }, [activeTimer, dDayGoals, logicalDate, nowMs, sessions]);
 
   const isIdle = activeTimer.status === 'idle';
@@ -267,9 +279,12 @@ export function TimerTab() {
               aria-hidden="true"
             />
             <span>Goals</span>
-            {nearestDDayBadge && (
-              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                {nearestDDayBadge}
+            {featuredDDayGoal && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                {featuredDDayGoal.isMain && (
+                  <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                )}
+                {featuredDDayGoal.badgeText}
                 {dDayGoals.length > 1 ? ` · ${dDayGoals.length}` : ''}
               </span>
             )}
@@ -285,18 +300,6 @@ export function TimerTab() {
               aria-hidden="true"
             />
             <span>Analytics / Day Audit</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setManualLogOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <PlusCircle
-              className="h-3.5 w-3.5 text-indigo-500"
-              aria-hidden="true"
-            />
-            <span>Manual Log</span>
           </button>
         </div>
       </div>
@@ -655,6 +658,14 @@ export function TimerTab() {
           nowMs={nowMs}
           embedded
           onOpenManualLog={() => {
+            setEditingSession(null);
+            setReturnToAnalytics(true);
+            setAnalyticsModalOpen(false);
+            setManualLogOpen(true);
+          }}
+          onEditSession={(session) => {
+            setEditingSession(session);
+            setReturnToAnalytics(true);
             setAnalyticsModalOpen(false);
             setManualLogOpen(true);
           }}
@@ -663,8 +674,16 @@ export function TimerTab() {
 
       <ManualLogModal
         isOpen={manualLogOpen}
-        onClose={() => setManualLogOpen(false)}
+        onClose={() => {
+          setManualLogOpen(false);
+          setEditingSession(null);
+          if (returnToAnalytics) {
+            setReturnToAnalytics(false);
+            setAnalyticsModalOpen(true);
+          }
+        }}
         defaultSubjectId={activeTimer.subjectId ?? lastSelectedSubjectId}
+        editingSession={editingSession}
         onLogged={(msg) => setManualLogBanner(msg)}
       />
 

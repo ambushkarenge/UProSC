@@ -272,7 +272,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       }),
     ).toBeInTheDocument();
 
-    // Add second goal with 0h (date-only milestone) -> no progress bar or h/day pace
+    // Add second goal with 0h (date-only milestone) -> mark it as Main D-Day
     fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Add Goal' }));
     fireEvent.change(
       within(goalsDialog).getByPlaceholderText('e.g. Finals Week'),
@@ -295,7 +295,28 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     expect(within(goalsDialog).getByText('Date Milestone')).toBeInTheDocument();
     expect(within(goalsDialog).getAllByRole('progressbar')).toHaveLength(1);
 
+    // Switch Main D-Day to Results Day -> only Results Day is marked Main D-Day & Goals pill reflects D-14
+    fireEvent.click(
+      within(goalsDialog).getByRole('button', {
+        name: 'Set Results Day as main D-Day',
+      }),
+    );
+    expect(within(goalsDialog).getAllByText('Main D-Day')).toHaveLength(1);
+    expect(
+      useAppStore
+        .getState()
+        .dDayGoals.find((g) => g.title === 'Results Day')?.isMain,
+    ).toBe(true);
+    expect(
+      useAppStore
+        .getState()
+        .dDayGoals.find((g) => g.title === 'Gate Exam')?.isMain,
+    ).toBe(false);
+
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.getByRole('button', { name: /Goals/ }),
+    ).toHaveTextContent('D-14');
 
     // Quick sprint button starts countdown immediately
     fireEvent.click(screen.getByRole('button', { name: /Start 25m Sprint/ }));
@@ -304,9 +325,48 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     );
   });
 
-  it('logs Sleep & Gym via Manual Log modal (splitting across 5:00 AM) while excluding them from Ring 1 & Streaks', () => {
+  it('reorders subjects via Move Up/Down, opens Manual Log inside Analytics, and edits previous logs with constraints', () => {
     render(<App />);
 
+    // Add two subjects and rearrange their order
+    fireEvent.click(screen.getByRole('button', { name: '+ Mathematics' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Subject' }));
+    fireEvent.change(screen.getByPlaceholderText('e.g. Organic Chemistry'), {
+      target: { value: 'Coding' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Subject' }));
+    expect(useAppStore.getState().subjects.map((s) => s.name)).toEqual([
+      'Mathematics',
+      'Coding',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Coding up' }));
+    expect(useAppStore.getState().subjects.map((s) => s.name)).toEqual([
+      'Coding',
+      'Mathematics',
+    ]);
+
+    // No separate Manual Log button on main TimerTab header — lives inside Analytics modal
+    expect(
+      screen.queryByRole('button', { name: 'Manual Log' }),
+    ).not.toBeInTheDocument();
+
+    // Seed a timer-logged study session (10:00 - 11:00 today)
+    const mathId = useAppStore
+      .getState()
+      .subjects.find((s) => s.name === 'Mathematics')!.id;
+    useAppStore
+      .getState()
+      .logStudySession(
+        mathId,
+        new Date(2026, 10, 26, 10, 0, 0).getTime(),
+        new Date(2026, 10, 26, 11, 0, 0).getTime(),
+      );
+
+    // Open Analytics / Day Audit -> click Manual Log inside it
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
     expect(
       screen.getByRole('dialog', { name: 'Manual log entry' }),
@@ -334,25 +394,73 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Entry' }));
 
-    // Ring 1 & Score remain 0 and study streak remains 0d!
+    // Saving returns directly to Analytics modal -> Sleep shows in Day Audit, Study stays 1h
+    const analyticsDialog = screen.getByRole('dialog', {
+      name: 'Focus and Day-Audit Analytics',
+    });
+    expect(
+      within(analyticsDialog).getByTestId('day-audit-breakdown'),
+    ).toHaveTextContent('Sleep');
+    expect(
+      within(analyticsDialog).getByTestId('day-audit-breakdown'),
+    ).toHaveTextContent('2h');
+    expect(
+      within(analyticsDialog).getByTestId('day-audit-breakdown'),
+    ).toHaveTextContent('Study: 1h');
+
+    // Ring 1 & Score only reflect the 1h study session (50% of 2h => score 23), NOT the 2h Sleep
     expect(
       screen.getByTestId('productivity-score-value'),
-    ).toHaveTextContent('0');
-    expect(screen.getByTestId('focus-streak-badge')).toHaveTextContent(
-      '0d streak',
+    ).toHaveTextContent('23');
+
+    // Edit the timer-logged Mathematics entry inside Analytics & verify constraints
+    fireEvent.click(
+      within(analyticsDialog).getByRole('button', {
+        name: 'Edit Mathematics entry',
+      }),
+    );
+    const editDialog = screen.getByRole('dialog', { name: 'Edit log entry' });
+
+    // Future end time (> 14:00 fake current time) rejected
+    fireEvent.change(within(editDialog).getByLabelText('End Time'), {
+      target: { value: '2026-11-26T15:00' },
+    });
+    fireEvent.click(
+      within(editDialog).getByRole('button', { name: 'Save Changes' }),
+    );
+    expect(
+      within(editDialog).getByText(
+        'End time cannot be later than the current time.',
+      ),
+    ).toBeInTheDocument();
+
+    // Overlapping Sleep (05:00 - 07:00) rejected
+    fireEvent.change(within(editDialog).getByLabelText('Start Time'), {
+      target: { value: '2026-11-26T06:30' },
+    });
+    fireEvent.change(within(editDialog).getByLabelText('End Time'), {
+      target: { value: '2026-11-26T08:00' },
+    });
+    fireEvent.click(
+      within(editDialog).getByRole('button', { name: 'Save Changes' }),
+    );
+    expect(
+      within(editDialog).getByText(/Overlaps with existing log: Sleep/),
+    ).toBeInTheDocument();
+
+    // Valid edit (10:00 -> 12:00 = 2h) succeeds and closes Goal Ring 1 (score 45)
+    fireEvent.change(within(editDialog).getByLabelText('Start Time'), {
+      target: { value: '2026-11-26T10:00' },
+    });
+    fireEvent.change(within(editDialog).getByLabelText('End Time'), {
+      target: { value: '2026-11-26T12:00' },
+    });
+    fireEvent.click(
+      within(editDialog).getByRole('button', { name: 'Save Changes' }),
     );
 
-    // Open Analytics / Day Audit modal -> Sleep shows in Day Audit breakdown & Timeline, NOT Subject Donut
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
-    );
-    expect(screen.getByTestId('day-audit-breakdown')).toHaveTextContent(
-      'Sleep',
-    );
-    expect(screen.getByTestId('day-audit-breakdown')).toHaveTextContent('2h');
     expect(
-      screen.getByText(/No study time recorded for this range yet/),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Day Audit')).toBeInTheDocument();
+      screen.getByTestId('productivity-score-value'),
+    ).toHaveTextContent('45');
   });
 });

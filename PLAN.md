@@ -78,6 +78,7 @@ export interface Subject extends SyncableRecord {
   color: string;
   dailyGoalMinutes: number;
   archived: boolean;
+  sortOrder?: number;
   createdAt: number;
 }
 
@@ -102,6 +103,7 @@ export interface DDayGoal extends SyncableRecord {
   title: string;
   targetDate: LogicalDate;
   targetStudyHours: number; // 0 = date-only milestone without study-hour target
+  isMain?: boolean;         // at most one goal designated as primary Main D-Day
 }
 
 export interface TodoTask extends SyncableRecord {

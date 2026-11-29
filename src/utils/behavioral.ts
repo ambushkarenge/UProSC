@@ -278,6 +278,9 @@ export function deriveBehavioralInsight({
     )
     .filter((info) => info.hasStudyTarget && !info.isCompleted && info.requiredDailyHours > 0)
     .sort((a, b) => {
+      const aMain = a.goal.isMain ? 0 : 1;
+      const bMain = b.goal.isMain ? 0 : 1;
+      if (aMain !== bMain) return aMain - bMain;
       const aUpcoming = a.daysRemaining >= 0 ? 0 : 1;
       const bUpcoming = b.daysRemaining >= 0 ? 0 : 1;
       if (aUpcoming !== bUpcoming) return aUpcoming - bUpcoming;

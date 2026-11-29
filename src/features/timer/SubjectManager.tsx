@@ -2,8 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
   BookOpen,
   Check,
+  GripVertical,
   Pencil,
   Play,
   Plus,
@@ -241,6 +244,7 @@ export function SubjectManager({
   const sessions = useAppStore((state) => state.sessions);
   const addSubject = useAppStore((state) => state.addSubject);
   const updateSubject = useAppStore((state) => state.updateSubject);
+  const reorderSubjects = useAppStore((state) => state.reorderSubjects);
   const toggleArchiveSubject = useAppStore(
     (state) => state.toggleArchiveSubject,
   );
@@ -249,6 +253,7 @@ export function SubjectManager({
   const [isAdding, setIsAdding] = useState(false);
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [draggedSubjectId, setDraggedSubjectId] = useState<string | null>(null);
 
   const todaySecondsBySubject = useMemo(() => {
     const map = new Map<string, number>();
@@ -310,6 +315,31 @@ export function SubjectManager({
     if (selectedSubjectId === subject.id) {
       onSelectSubject(null);
     }
+  };
+
+  const moveSubject = (index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    if (targetIndex < 0 || targetIndex >= activeSubjects.length) return;
+    const ids = activeSubjects.map((s) => s.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(targetIndex, 0, moved);
+    reorderSubjects(ids);
+  };
+
+  const handleDropSubject = (targetId: string) => {
+    if (!draggedSubjectId || draggedSubjectId === targetId) {
+      setDraggedSubjectId(null);
+      return;
+    }
+    const ids = activeSubjects.map((s) => s.id);
+    const fromIndex = ids.indexOf(draggedSubjectId);
+    const toIndex = ids.indexOf(targetId);
+    if (fromIndex !== -1 && toIndex !== -1) {
+      const [moved] = ids.splice(fromIndex, 1);
+      ids.splice(toIndex, 0, moved);
+      reorderSubjects(ids);
+    }
+    setDraggedSubjectId(null);
   };
 
   return (
@@ -388,23 +418,45 @@ export function SubjectManager({
         </div>
       ) : (
         <ul className="mt-3 space-y-2">
-          {activeSubjects.map((subject) => {
+          {activeSubjects.map((subject, index) => {
             const isSelected = selectedSubjectId === subject.id;
             const isLocked = isTimerActive && isSelected;
             const secondsToday = todaySecondsBySubject.get(subject.id) ?? 0;
             const goalSeconds = Math.max(1, subject.dailyGoalMinutes * 60);
             const pct = Math.min(100, Math.round((secondsToday / goalSeconds) * 100));
+            const canReorder = activeSubjects.length > 1;
 
             return (
               <li
                 key={subject.id}
+                draggable={canReorder}
+                onDragStart={() => setDraggedSubjectId(subject.id)}
+                onDragOver={(e) => {
+                  if (canReorder) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDropSubject(subject.id);
+                }}
+                onDragEnd={() => setDraggedSubjectId(null)}
                 className={`rounded-2xl border p-3 transition ${
+                  draggedSubjectId === subject.id ? 'opacity-60 ' : ''
+                }${
                   isSelected
                     ? 'border-rose-300 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/25'
                     : 'border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/50'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
+                  {canReorder && (
+                    <span
+                      aria-hidden="true"
+                      title="Drag to reorder"
+                      className="hidden cursor-grab text-slate-300 sm:inline-flex dark:text-slate-600"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                  )}
                   <button
                     type="button"
                     disabled={isTimerActive}
@@ -435,7 +487,29 @@ export function SubjectManager({
                     </div>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+                    {canReorder && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => moveSubject(index, -1)}
+                          aria-label={`Move ${subject.name} up`}
+                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === activeSubjects.length - 1}
+                          onClick={() => moveSubject(index, 1)}
+                          aria-label={`Move ${subject.name} down`}
+                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       disabled={isTimerActive}

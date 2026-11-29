@@ -194,28 +194,46 @@ export function splitSessionByLogicalDay({
   return segments;
 }
 
-/** Formats a local epoch timestamp as `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">`. */
-export function formatDateTimeLocalValue(timestampMs: number): string {
+/**
+ * Formats a local epoch timestamp as `YYYY-MM-DDTHH:mm` (or `YYYY-MM-DDTHH:mm:ss`
+ * when non-zero seconds exist or `includeSeconds` is requested) for `<input type="datetime-local">`.
+ */
+export function formatDateTimeLocalValue(
+  timestampMs: number,
+  includeSeconds = false,
+): string {
   const d = new Date(timestampMs);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const base = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const secs = d.getSeconds();
+  if (includeSeconds || secs !== 0) {
+    return `${base}:${pad2(secs)}`;
+  }
+  return base;
 }
 
-/** Parses a local `YYYY-MM-DDTHH:mm` string into epoch ms without UTC timezone shift. */
+/**
+ * Parses a local `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss` string into epoch ms
+ * without UTC timezone shift.
+ */
 export function parseDateTimeLocalValue(value: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+    value.trim(),
+  );
   if (!match) return null;
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   const day = Number(match[3]);
   const hour = Number(match[4]);
   const minute = Number(match[5]);
-  const date = new Date(year, monthIndex, day, hour, minute, 0, 0);
+  const second = match[6] !== undefined ? Number(match[6]) : 0;
+  const date = new Date(year, monthIndex, day, hour, minute, second, 0);
   if (
     date.getFullYear() !== year ||
     date.getMonth() !== monthIndex ||
     date.getDate() !== day ||
     date.getHours() !== hour ||
-    date.getMinutes() !== minute
+    date.getMinutes() !== minute ||
+    date.getSeconds() !== second
   ) {
     return null;
   }

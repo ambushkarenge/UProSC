@@ -299,4 +299,75 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
     expect(merged.tombstones['dday:goal-1']?.deletedAt).toBe(4500);
     expect(merged.activeTimer.subjectId).toBe('subj-1');
   });
+
+  it('sorts subjects by sortOrder and keeps only the newest Main D-Day goal after sync', () => {
+    const base = createEmptyCollections();
+    const remote: SyncEntityEnvelope[] = [
+      {
+        entityType: 'subject',
+        entityId: 's-b',
+        data: {
+          id: 's-b',
+          name: 'Beta',
+          color: '#0ea5e9',
+          dailyGoalMinutes: 60,
+          archived: false,
+          sortOrder: 1,
+          createdAt: 100,
+          updatedAt: 500,
+        },
+        updatedAt: 500,
+        deletedAt: null,
+      },
+      {
+        entityType: 'subject',
+        entityId: 's-a',
+        data: {
+          id: 's-a',
+          name: 'Alpha',
+          color: '#f43f5e',
+          dailyGoalMinutes: 60,
+          archived: false,
+          sortOrder: 0,
+          createdAt: 200,
+          updatedAt: 600,
+        },
+        updatedAt: 600,
+        deletedAt: null,
+      },
+      {
+        entityType: 'dday',
+        entityId: 'g1',
+        data: {
+          id: 'g1',
+          title: 'Older Main',
+          targetDate: '2026-12-05',
+          targetStudyHours: 20,
+          isMain: true,
+          updatedAt: 1000,
+        },
+        updatedAt: 1000,
+        deletedAt: null,
+      },
+      {
+        entityType: 'dday',
+        entityId: 'g2',
+        data: {
+          id: 'g2',
+          title: 'Newer Main',
+          targetDate: '2026-12-10',
+          targetStudyHours: 30,
+          isMain: true,
+          updatedAt: 2000,
+        },
+        updatedAt: 2000,
+        deletedAt: null,
+      },
+    ];
+
+    const merged = applyRemoteEnvelopesToCollections(base, remote);
+    expect(merged.subjects.map((s) => s.id)).toEqual(['s-a', 's-b']);
+    expect(merged.dDayGoals.find((g) => g.id === 'g1')?.isMain).toBe(false);
+    expect(merged.dDayGoals.find((g) => g.id === 'g2')?.isMain).toBe(true);
+  });
 });

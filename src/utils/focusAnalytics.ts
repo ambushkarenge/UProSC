@@ -174,7 +174,7 @@ function resolveSubjectMeta(
   };
 }
 
-function isLogicalDateInRange(
+export function isLogicalDateInRange(
   candidate: LogicalDate,
   todayLogicalDate: LogicalDate,
   range: AnalyticsRange,

@@ -4,6 +4,7 @@ import {
   Check,
   Pencil,
   Plus,
+  Star,
   Target,
   Trash2,
   X,
@@ -24,6 +25,7 @@ interface GoalFormValues {
   title: string;
   targetDate: LogicalDate;
   targetStudyHours: number;
+  isMain: boolean;
 }
 
 const HOURS_MIN = 0;
@@ -47,6 +49,7 @@ function DDayGoalForm({
   const [targetHoursDraft, setTargetHoursDraft] = useState(
     String(initial.targetStudyHours),
   );
+  const [isMain, setIsMain] = useState(initial.isMain);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const [hoursError, setHoursError] = useState<string | null>(null);
@@ -76,6 +79,7 @@ function DDayGoalForm({
       title: trimmed,
       targetDate,
       targetStudyHours: hoursCheck.value,
+      isMain,
     });
   };
 
@@ -180,6 +184,16 @@ function DDayGoalForm({
             )}
           </label>
         </div>
+
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={isMain}
+            onChange={(e) => setIsMain(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+          />
+          <span>Set as Main D-Day (Primary Goal)</span>
+        </label>
       </div>
 
       <div className="mt-3 flex justify-end gap-2">
@@ -204,8 +218,8 @@ function DDayGoalForm({
 }
 
 /**
- * Multi-goal D-Day countdown & study-hour tracker supporting both cumulative
- * study targets (`targetStudyHours > 0`) and date-only milestones (`0h`).
+ * Multi-goal D-Day countdown & study-hour tracker supporting a single designated
+ * Main D-Day (Primary Goal), cumulative study targets, and date-only milestones (`0h`).
  */
 export function DDayTracker({
   logicalDate,
@@ -215,6 +229,7 @@ export function DDayTracker({
   const dDayGoals = useAppStore((state) => state.dDayGoals);
   const addDDayGoal = useAppStore((state) => state.addDDayGoal);
   const updateDDayGoal = useAppStore((state) => state.updateDDayGoal);
+  const setMainDDayGoal = useAppStore((state) => state.setMainDDayGoal);
   const deleteDDayGoal = useAppStore((state) => state.deleteDDayGoal);
   const sessions = useAppStore((state) => state.sessions);
   const activeTimer = useAppStore((state) => state.activeTimer);
@@ -225,7 +240,12 @@ export function DDayTracker({
   const goalProgressList = useMemo(() => {
     return dDayGoals
       .slice()
-      .sort((a, b) => a.targetDate.localeCompare(b.targetDate))
+      .sort((a, b) => {
+        const aMain = a.isMain ? 0 : 1;
+        const bMain = b.isMain ? 0 : 1;
+        if (aMain !== bMain) return aMain - bMain;
+        return a.targetDate.localeCompare(b.targetDate);
+      })
       .map((goal) =>
         computeDDayProgress({
           logicalDate,
@@ -276,7 +296,7 @@ export function DDayTracker({
             id="dday-heading"
             className="text-xs text-slate-500 dark:text-slate-400"
           >
-            Track multiple exam countdowns or date-only milestones (`0h`).
+            Star one goal as your Main D-Day, or use 0h for date-only milestones.
           </p>
         )}
 
@@ -299,6 +319,7 @@ export function DDayTracker({
             title: '',
             targetDate: addDaysToLogicalDate(logicalDate, 30),
             targetStudyHours: 100,
+            isMain: dDayGoals.length === 0,
           }}
           submitLabel="Save Goal"
           onSubmit={handleCreate}
@@ -316,12 +337,17 @@ export function DDayTracker({
           {goalProgressList.map((progress) => {
             const { goal } = progress;
             const isEditing = editingGoalId === goal.id;
+            const isMain = Boolean(goal.isMain);
 
             return (
               <li
                 key={goal.id}
                 data-testid={`dday-card-${goal.id}`}
-                className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60"
+                className={`rounded-2xl border p-4 transition ${
+                  isMain
+                    ? 'border-amber-300 bg-amber-50/40 dark:border-amber-700/80 dark:bg-amber-950/20'
+                    : 'border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/60'
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -341,6 +367,12 @@ export function DDayTracker({
                       <span className="truncate text-sm font-bold text-slate-900 dark:text-white">
                         {goal.title}
                       </span>
+                      {isMain && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+                          <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                          Main D-Day
+                        </span>
+                      )}
                       {!progress.hasStudyTarget && (
                         <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           Date Milestone
@@ -366,6 +398,27 @@ export function DDayTracker({
                     )}
 
                     <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMainDDayGoal(isMain ? null : goal.id)}
+                        aria-label={
+                          isMain
+                            ? `Unset ${goal.title} as main D-Day`
+                            : `Set ${goal.title} as main D-Day`
+                        }
+                        aria-pressed={isMain}
+                        title={isMain ? 'Main D-Day goal' : 'Set as Main D-Day'}
+                        className={`rounded-lg p-1.5 transition ${
+                          isMain
+                            ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-300'
+                            : 'text-slate-400 hover:bg-slate-200/70 hover:text-amber-600 dark:hover:bg-slate-800 dark:hover:text-amber-300'
+                        }`}
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${isMain ? 'fill-current' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -432,6 +485,7 @@ export function DDayTracker({
                       title: goal.title,
                       targetDate: goal.targetDate,
                       targetStudyHours: goal.targetStudyHours,
+                      isMain: Boolean(goal.isMain),
                     }}
                     submitLabel="Save Changes"
                     onSubmit={(values) => handleUpdate(goal, values)}

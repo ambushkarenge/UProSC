@@ -3,18 +3,23 @@ import {
   Activity,
   BarChart3,
   Clock,
+  Pencil,
   PieChart,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
-import type { LogicalDate } from '../../types/domain';
-import { formatDurationCompact } from '../../utils/date';
+import type { LogicalDate, StudySession } from '../../types/domain';
+import {
+  formatDurationCompact,
+  formatLogicalDateShort,
+} from '../../utils/date';
 import {
   computeDailyTimeline,
   computeDayAuditBreakdown,
   computePeakHours,
   computeSubjectBreakdown,
+  isLogicalDateInRange,
   resolveSessionDisplayMeta,
   type AnalyticsRange,
 } from '../../utils/focusAnalytics';
@@ -25,6 +30,7 @@ interface FocusAnalyticsProps {
   nowMs: number;
   embedded?: boolean;
   onOpenManualLog?: () => void;
+  onEditSession?: (session: StudySession) => void;
 }
 
 const RANGE_OPTIONS: ReadonlyArray<{ id: AnalyticsRange; label: string }> = [
@@ -60,6 +66,7 @@ export function FocusAnalytics({
   nowMs,
   embedded = false,
   onOpenManualLog,
+  onEditSession,
 }: FocusAnalyticsProps) {
   const subjects = useAppStore((state) => state.subjects);
   const sessions = useAppStore((state) => state.sessions);
@@ -67,6 +74,7 @@ export function FocusAnalytics({
   const deleteStudySession = useAppStore((state) => state.deleteStudySession);
 
   const [range, setRange] = useState<AnalyticsRange>('today');
+  const [showAllEntries, setShowAllEntries] = useState(false);
 
   const breakdown = useMemo(
     () =>
@@ -117,10 +125,10 @@ export function FocusAnalytics({
     [activeTimer, logicalDate, nowMs, range, sessions],
   );
 
-  const todayEntries = useMemo(() => {
+  const rangeEntries = useMemo(() => {
     const subjectMap = new Map(subjects.map((s) => [s.id, s]));
     return sessions
-      .filter((s) => s.logicalDate === logicalDate)
+      .filter((s) => isLogicalDateInRange(s.logicalDate, logicalDate, range))
       .slice()
       .sort((a, b) => b.startTime - a.startTime)
       .map((s) => ({
@@ -128,7 +136,7 @@ export function FocusAnalytics({
         meta: resolveSessionDisplayMeta(s, subjectMap),
         isStudy: isStudySession(s),
       }));
-  }, [logicalDate, sessions, subjects]);
+  }, [logicalDate, range, sessions, subjects]);
 
   const donutRadius = 44;
   const donutCircumference = 2 * Math.PI * donutRadius;
@@ -190,7 +198,7 @@ export function FocusAnalytics({
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Log Block
+              Manual Log
             </button>
           )}
           <div
@@ -564,57 +572,89 @@ export function FocusAnalytics({
         </svg>
       </div>
 
-      {/* 5. Today's Logged Entries (Study + Day Audit) */}
-      {todayEntries.length > 0 && (
+      {/* 5. Logged Entries (Study + Day Audit, editable with time & overlap checks) */}
+      {rangeEntries.length > 0 && (
         <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-          <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Today&apos;s Logged Entries ({todayEntries.length})
-          </h3>
-          <ul className="mt-2 space-y-1.5">
-            {todayEntries.slice(0, 8).map(({ session, meta, isStudy }) => (
-              <li
-                key={session.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/80"
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {range === 'today'
+                ? `Today's Logged Entries (${rangeEntries.length})`
+                : range === '7d'
+                  ? `Last 7 Days Entries (${rangeEntries.length})`
+                  : `All Logged Entries (${rangeEntries.length})`}
+            </h3>
+            {rangeEntries.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllEntries((v) => !v)}
+                className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: meta.color }}
-                  />
-                  <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
-                    {meta.name}
-                  </span>
-                  {!isStudy && (
-                    <span className="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
-                      Day Audit
+                {showAllEntries ? 'Show recent' : `Show all (${rangeEntries.length})`}
+              </button>
+            )}
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {(showAllEntries ? rangeEntries : rangeEntries.slice(0, 8)).map(
+              ({ session, meta, isStudy }) => (
+                <li
+                  key={session.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/80"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: meta.color }}
+                    />
+                    <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
+                      {meta.name}
                     </span>
-                  )}
-                  {isStudy && session.source === 'manual' && (
-                    <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      Manual
+                    {!isStudy && (
+                      <span className="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                        Day Audit
+                      </span>
+                    )}
+                    {isStudy && session.source === 'manual' && (
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        Manual
+                      </span>
+                    )}
+                    {range !== 'today' && (
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        {formatLogicalDateShort(session.logicalDate)}
+                      </span>
+                    )}
+                    <span className="hidden text-slate-400 sm:inline">·</span>
+                    <span className="hidden tabular-nums text-[11px] text-slate-500 sm:inline dark:text-slate-400">
+                      {formatLocalTimeHm(session.startTime)} –{' '}
+                      {formatLocalTimeHm(session.endTime)}
                     </span>
-                  )}
-                  <span className="hidden text-slate-400 sm:inline">·</span>
-                  <span className="hidden tabular-nums text-[11px] text-slate-500 sm:inline dark:text-slate-400">
-                    {formatLocalTimeHm(session.startTime)} –{' '}
-                    {formatLocalTimeHm(session.endTime)}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="tabular-nums font-bold text-slate-700 dark:text-slate-200">
-                    {formatDurationCompact(session.durationSeconds)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => deleteStudySession(session.id)}
-                    aria-label={`Delete ${meta.name} entry`}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </li>
-            ))}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="tabular-nums font-bold text-slate-700 dark:text-slate-200">
+                      {formatDurationCompact(session.durationSeconds)}
+                    </span>
+                    {onEditSession && (
+                      <button
+                        type="button"
+                        onClick={() => onEditSession(session)}
+                        aria-label={`Edit ${meta.name} entry`}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => deleteStudySession(session.id)}
+                      aria-label={`Delete ${meta.name} entry`}
+                      className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       )}

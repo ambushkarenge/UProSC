@@ -299,13 +299,15 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           name: 'Focus and Day-Audit Analytics',
         });
         expect(analyticsDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
-        fireEvent.keyDown(window, { key: 'Escape' });
 
+        // Manual Log opens cleanly from inside Analytics and stays viewport-bounded
         fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
         const manualDialog = screen.getByRole('dialog', {
           name: 'Manual log entry',
         });
         expect(manualDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        // Returns to Analytics dialog -> close Analytics
         fireEvent.keyDown(window, { key: 'Escape' });
 
         fireEvent.click(screen.getByRole('button', { name: '+ Coding' }));

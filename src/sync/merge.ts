@@ -448,6 +448,51 @@ function upsertById<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
+export function sortSubjectsByOrder(subjects: readonly Subject[]): Subject[] {
+  return subjects
+    .map((subject, idx) => ({ subject, idx }))
+    .sort((a, b) => {
+      const orderA =
+        typeof a.subject.sortOrder === 'number' &&
+        Number.isFinite(a.subject.sortOrder)
+          ? a.subject.sortOrder
+          : Number.MAX_SAFE_INTEGER;
+      const orderB =
+        typeof b.subject.sortOrder === 'number' &&
+        Number.isFinite(b.subject.sortOrder)
+          ? b.subject.sortOrder
+          : Number.MAX_SAFE_INTEGER;
+      if (orderA !== orderB) return orderA - orderB;
+      if (a.subject.createdAt !== b.subject.createdAt) {
+        return a.subject.createdAt - b.subject.createdAt;
+      }
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.subject);
+}
+
+export function normalizeSingleMainDDayGoal(
+  goals: readonly DDayGoal[],
+): DDayGoal[] {
+  let newestMainId: string | null = null;
+  let newestMainTs = -1;
+  for (const goal of goals) {
+    if (goal.isMain) {
+      const ts = goal.updatedAt ?? 0;
+      if (newestMainId === null || ts >= newestMainTs) {
+        newestMainId = goal.id;
+        newestMainTs = ts;
+      }
+    }
+  }
+  if (!newestMainId) {
+    return goals.slice();
+  }
+  return goals.map((goal) =>
+    goal.isMain && goal.id !== newestMainId ? { ...goal, isMain: false } : goal,
+  );
+}
+
 function removeById<T extends { id: string }>(list: T[], id: string): T[] {
   return list.filter((item) => item.id !== id);
 }
@@ -589,6 +634,9 @@ export function applyRemoteEnvelopesToCollections(
       }
     }
   }
+
+  next.subjects = sortSubjectsByOrder(next.subjects);
+  next.dDayGoals = normalizeSingleMainDDayGoal(next.dDayGoals);
 
   if (
     next.activeTimer.status === 'idle' &&
