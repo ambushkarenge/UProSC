@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { DEFAULT_LOCAL_USER_ID } from '../store/idbStorage';
 import { useAppStore } from '../store/useAppStore';
+import { ambientAudioEngine } from '../subapps/ambient-audio/ambientAudioEngine';
 import { syncEngine } from '../sync/syncEngine';
 import { getLogicalStudyDate } from '../utils/date';
 
@@ -192,12 +193,14 @@ function applyEnvironment(
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 26, 14, 0, 0));
+  ambientAudioEngine.resetForTests();
   syncEngine.resetInternalStateForTests();
   localStorage.clear();
   useAppStore.getState().resetAllData();
 });
 
 afterEach(() => {
+  ambientAudioEngine.resetForTests();
   syncEngine.resetInternalStateForTests();
   cleanup();
   vi.useRealTimers();
@@ -416,10 +419,11 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.getByRole('button', { name: 'Open app launcher' }),
         );
         const dialog = screen.getByRole('dialog', {
-          name: 'Sub-App Launcher preview',
+          name: 'Sub-App Launcher',
         });
         expect(dialog.className).toContain('max-w-[calc(100vw-2rem)]');
         expect(dialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
 
         // Phase 2: Interactive 3-Ring Header live updates & breakdown popover across portrait & landscape
         const ringsButton = screen.getByRole('button', {
@@ -503,6 +507,55 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(
           screen.queryByRole('dialog', { name: 'Accounts and cloud sync' }),
         ).not.toBeInTheDocument();
+
+        // Phase 6: Landscape two-column optimization + SubAppDrawer overlay (keeps timer uninterrupted)
+        fireEvent.click(screen.getByRole('tab', { name: 'Timer' }));
+        const timerGrid = document.querySelector('#panel-timer .grid');
+        expect(timerGrid?.className).toContain('orientation:landscape');
+        expect(timerGrid?.className).toContain('grid-cols-12');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Start Focus' }));
+        expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
+          'Focusing',
+        );
+
+        fireEvent.keyDown(window, { key: 'k', metaKey: true });
+        fireEvent.click(
+          screen.getByRole('button', { name: /Backup & Sync Diagnostics/i }),
+        );
+        const drawerPanel = await screen.findByTestId('subapp-drawer-panel');
+        expect(drawerPanel.className).toContain('md:rounded-l-3xl');
+        expect(drawerPanel.className).toContain('max-h-[92dvh]');
+        expect(drawerPanel.className).toContain('orientation:landscape');
+        expect(drawerPanel.innerHTML).toContain('env(safe-area-inset-bottom)');
+        expect(
+          await screen.findByTestId('backup-active-profile-name'),
+        ).toBeInTheDocument();
+
+        // Running timer stays active underneath SubAppDrawer
+        expect(useAppStore.getState().activeTimer.status).toBe('running');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => {
+          expect(
+            screen.queryByTestId('subapp-drawer-panel'),
+          ).not.toBeInTheDocument();
+        });
+        expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
+          'Focusing',
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Discard active session' }),
+        );
+
+        // Two-column landscape optimization classes verified on To-Do and Habits tabs too
+        fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+        const todoGrid = document.querySelector('#panel-todo .grid');
+        expect(todoGrid?.className).toContain('orientation:landscape');
+        expect(todoGrid?.className).toContain('grid-cols-12');
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
+        const habitKpis = document.querySelector('#panel-habits .grid');
+        expect(habitKpis?.className).toContain('orientation:landscape');
 
         vi.useFakeTimers();
         vi.setSystemTime(new Date(2026, 10, 26, 14, 0, 0));

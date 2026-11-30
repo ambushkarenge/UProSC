@@ -2,13 +2,16 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { useAppStore } from '../store/useAppStore';
+import { ambientAudioEngine } from '../subapps/ambient-audio/ambientAudioEngine';
 
 beforeEach(() => {
+  ambientAudioEngine.resetForTests();
   localStorage.clear();
   useAppStore.getState().resetAllData();
 });
 
 afterEach(() => {
+  ambientAudioEngine.resetForTests();
   cleanup();
 });
 
@@ -54,7 +57,7 @@ describe('UProSC Phase 1 App Shell', () => {
     ).toBeInTheDocument();
   });
 
-  it('toggles the 9-dot app launcher preview popover without affecting the active tab', () => {
+  it('toggles the 9-dot app launcher popover and opens a sub-app without affecting the active tab', async () => {
     render(<App />);
 
     const launcherButton = screen.getByRole('button', {
@@ -65,10 +68,23 @@ describe('UProSC Phase 1 App Shell', () => {
     fireEvent.click(launcherButton);
     expect(launcherButton).toHaveAttribute('aria-expanded', 'true');
     expect(
-      screen.getByRole('dialog', { name: 'Sub-App Launcher preview' }),
+      screen.getByRole('dialog', { name: 'Sub-App Launcher' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Ambient Focus Audio/i }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Ambient Focus Audio' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Focus Timer' }),
     ).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.queryByRole('dialog', { name: 'Ambient Focus Audio' }),
+    ).not.toBeInTheDocument();
     expect(launcherButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

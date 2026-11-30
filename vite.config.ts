@@ -28,6 +28,7 @@ export default defineConfig({
         ],
       },
       manifest: {
+        id: '/',
         name: 'UProSC — Study & Productivity Rings',
         short_name: 'UProSC',
         description:
@@ -35,7 +36,7 @@ export default defineConfig({
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
-        orientation: 'portrait-primary',
+        orientation: 'any',
         start_url: '/',
         scope: '/',
         icons: [
@@ -64,6 +65,31 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (id.includes('/node_modules/lucide-react/')) {
+            return 'icons-vendor';
+          }
+          if (
+            id.includes('/node_modules/zustand/') ||
+            id.includes('/node_modules/idb-keyval/')
+          ) {
+            return 'state-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

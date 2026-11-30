@@ -212,7 +212,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-xs [@media(orientation:landscape)_and_(max-height:500px)]:p-2"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -223,7 +223,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Accounts and cloud sync"
-        className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-1rem)] [@media(orientation:landscape)_and_(max-height:500px)]:p-4 dark:border-slate-800 dark:bg-slate-900"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">

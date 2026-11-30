@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Grip, Minus, Plus, Sparkles, User, X } from 'lucide-react';
+import { Grip, Minus, Plus, User, X } from 'lucide-react';
 import {
   getActiveUserProfileSync,
   subscribeAccountRegistry,
@@ -10,6 +10,7 @@ import {
   MIN_DAILY_STUDY_GOAL_MINUTES,
   useAppStore,
 } from '../../store/useAppStore';
+import { useAmbientAudioState } from '../../subapps/ambient-audio/ambientAudioEngine';
 import { useSyncStatus } from '../../sync/syncEngine';
 import {
   formatLogicalDateShort,
@@ -20,6 +21,8 @@ import {
   calculateDailyProductivity,
   PRODUCTIVITY_SCORE_WEIGHTS,
 } from '../../utils/score';
+import { AppLauncherPopover } from '../SubAppHost/AppLauncherPopover';
+import { SubAppDrawer } from '../SubAppHost/SubAppDrawer';
 import { AccountSyncModal } from './AccountSyncModal';
 import { ActivityRing, ConcentricActivityRings } from './ActivityRing';
 
@@ -45,6 +48,7 @@ export function AppHeader() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [activeSubAppId, setActiveSubAppId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [ringsPinnedOpen, setRingsPinnedOpen] = useState(false);
   const [ringsHoverOpen, setRingsHoverOpen] = useState(false);
@@ -52,6 +56,7 @@ export function AppHeader() {
     getActiveUserProfileSync(),
   );
   const syncStatus = useSyncStatus();
+  const ambientAudio = useAmbientAudioState();
 
   useEffect(() => {
     setActiveProfile(getActiveUserProfileSync());
@@ -132,6 +137,34 @@ export function AppHeader() {
       window.removeEventListener('mousedown', handlePointerDown);
     };
   }, [launcherOpen, ringsOpen]);
+
+  // Global Cmd/Ctrl + K shortcut to toggle the 9-dot Sub-App Launcher
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'k'
+      ) {
+        event.preventDefault();
+        setRingsPinnedOpen(false);
+        setRingsHoverOpen(false);
+        setAccountModalOpen(false);
+        setActiveSubAppId((openId) => {
+          if (openId !== null) {
+            setLauncherOpen(true);
+            return null;
+          }
+          setLauncherOpen((open) => !open);
+          return null;
+        });
+      }
+    };
+
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   // Cleanup any pending hover/long-press timers on unmount
   useEffect(() => {
@@ -275,7 +308,15 @@ export function AppHeader() {
   const openAccountModal = () => {
     closeRingsPopover();
     setLauncherOpen(false);
+    setActiveSubAppId(null);
     setAccountModalOpen(true);
+  };
+
+  const openSubApp = (subAppId: string) => {
+    closeRingsPopover();
+    setAccountModalOpen(false);
+    setLauncherOpen(false);
+    setActiveSubAppId(subAppId);
   };
 
   const syncDotClass =
@@ -292,25 +333,25 @@ export function AppHeader() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
-      <div className="relative mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5">
+      <div className="relative mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
         {/* Brand Identity */}
         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
           <img
             src="/icons/icon.svg"
             alt=""
-            className="h-8 w-8 rounded-xl shadow-sm ring-1 ring-slate-200 sm:h-9 sm:w-9 dark:ring-slate-800"
+            className="h-8 w-8 rounded-xl shadow-sm ring-1 ring-slate-200 sm:h-9 sm:w-9 [@media(orientation:landscape)_and_(max-height:500px)]:h-7 [@media(orientation:landscape)_and_(max-height:500px)]:w-7 dark:ring-slate-800"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
                 UProSC
               </span>
-              <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 sm:inline-block dark:bg-slate-800 dark:text-slate-300">
+              <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 sm:inline-block [@media(orientation:landscape)_and_(max-height:500px)]:hidden dark:bg-slate-800 dark:text-slate-300">
                 PWA
               </span>
             </div>
             <p
-              className="truncate text-[11px] text-slate-500 sm:text-xs dark:text-slate-400"
+              className="truncate text-[11px] text-slate-500 sm:text-xs [@media(orientation:landscape)_and_(max-height:500px)]:hidden dark:text-slate-400"
               title={`Logical study day (5:00 AM rollover): ${logicalDate}`}
             >
               <span className="hidden sm:inline">5:00 AM Day · </span>
@@ -520,7 +561,7 @@ export function AppHeader() {
             onClick={openAccountModal}
             aria-label="Account and sync settings"
             aria-expanded={accountModalOpen}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 sm:px-2.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 sm:px-2.5 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -529,7 +570,7 @@ export function AppHeader() {
                 className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-slate-900 ${syncDotClass}`}
               />
             </span>
-            <span className="hidden max-w-[6.5rem] truncate md:inline">
+            <span className="hidden max-w-[6.5rem] truncate md:inline [@media(orientation:landscape)_and_(max-height:500px)]:hidden lg:[@media(orientation:landscape)_and_(max-height:500px)]:inline">
               {activeProfile.displayName}
             </span>
             {syncStatus.pendingCount > 0 && activeProfile.mode === 'cloud' && (
@@ -546,45 +587,28 @@ export function AppHeader() {
               onClick={toggleLauncher}
               aria-label="Open app launcher"
               aria-expanded={launcherOpen}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              aria-controls="subapp-launcher-popover"
+              className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 [@media(orientation:landscape)_and_(max-height:500px)]:px-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Grip className="h-5 w-5" aria-hidden="true" />
-              <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 sm:inline-block dark:bg-slate-800 dark:text-slate-400">
+              {ambientAudio.isPlaying && (
+                <span
+                  data-testid="launcher-audio-active-dot"
+                  aria-label="Ambient audio playing"
+                  className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+                />
+              )}
+              <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 sm:inline-block [@media(orientation:landscape)_and_(max-height:500px)]:hidden lg:[@media(orientation:landscape)_and_(max-height:500px)]:inline-block dark:bg-slate-800 dark:text-slate-400">
                 ⌘K
               </kbd>
             </button>
 
-            {launcherOpen && (
-              <div
-                role="dialog"
-                aria-label="Sub-App Launcher preview"
-                className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                      <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Sub-Apps Launcher
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLauncherOpen(false)}
-                    aria-label="Close app launcher"
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Modular sub-apps like Ambient Focus Audio and JSON Backup/Sync
-                  will open here in Phase 6 on top of your active tab without
-                  interrupting a running timer.
-                </p>
-              </div>
-            )}
+            <AppLauncherPopover
+              isOpen={launcherOpen}
+              onClose={() => setLauncherOpen(false)}
+              onSelectSubApp={openSubApp}
+              activeSubAppId={activeSubAppId}
+            />
           </div>
         </div>
       </div>
@@ -592,6 +616,11 @@ export function AppHeader() {
     <AccountSyncModal
       isOpen={accountModalOpen}
       onClose={() => setAccountModalOpen(false)}
+    />
+    <SubAppDrawer
+      activeSubAppId={activeSubAppId}
+      onSelectSubApp={openSubApp}
+      onClose={() => setActiveSubAppId(null)}
     />
     </>
   );

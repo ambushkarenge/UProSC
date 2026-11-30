@@ -102,7 +102,7 @@ export function ConsistencyHeatmap({
   return (
     <section
       aria-label="Consistency heatmap"
-      className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900/70"
+      className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 [@media(orientation:landscape)_and_(max-height:500px)]:p-3.5 dark:border-slate-800 dark:bg-slate-900/70"
     >
       {/* Header & Range Switcher */}
       <div className="flex flex-wrap items-start justify-between gap-2">

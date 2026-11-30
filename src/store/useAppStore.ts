@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import {
+  applyBackupToCollections,
+  type BackupRestoreMode,
+  type UProSCUserBackup,
+} from '../subapps/backup-sync/backupUtils';
+import {
   applyRemoteEnvelopesToCollections,
   collectAllDirtyRefs,
   makeEntityKey,
@@ -1675,4 +1680,62 @@ export async function applySyncedResultForUser(
   const serialized = serializePersistedEnvelope(nextData);
   saveStateSnapshotMirror(userId, serialized);
   await idbStorage.setItem(getUserStoreStorageKey(userId), serialized);
+}
+
+/**
+ * Imports a validated UProSC JSON backup strictly into the currently active user's
+ * isolated state (`activeUserId`) without leaking into or modifying any other profile.
+ */
+export async function importBackupForActiveUser(
+  backup: UProSCUserBackup,
+  mode: BackupRestoreMode,
+  nowMs = Date.now(),
+): Promise<{
+  userId: string;
+  mode: BackupRestoreMode;
+  subjectsCount: number;
+  sessionsCount: number;
+  tasksCount: number;
+  multiDayPlansCount: number;
+  habitsCount: number;
+  dDayGoalsCount: number;
+}> {
+  const currentState = useAppStore.getState();
+  const targetUserId = currentState.activeUserId || getActiveUserIdSync();
+  const currentPersisted = extractPersistedAppData({
+    ...currentState,
+    activeUserId: targetUserId,
+  });
+
+  const nextData = applyBackupToCollections(
+    currentPersisted,
+    backup,
+    mode,
+    nowMs,
+  );
+
+  saveActiveTimerMirror(
+    nextData.activeTimer,
+    nextData.activeTimerUpdatedAt,
+    targetUserId,
+  );
+
+  useAppStore.setState({
+    ...nextData,
+    activeUserId: targetUserId,
+    hasHydrated: true,
+  });
+
+  await flushCurrentUserToStorage();
+
+  return {
+    userId: targetUserId,
+    mode,
+    subjectsCount: nextData.subjects.length,
+    sessionsCount: nextData.sessions.length,
+    tasksCount: nextData.tasks.length,
+    multiDayPlansCount: nextData.multiDayPlans.length,
+    habitsCount: nextData.habits.length,
+    dDayGoalsCount: nextData.dDayGoals.length,
+  };
 }

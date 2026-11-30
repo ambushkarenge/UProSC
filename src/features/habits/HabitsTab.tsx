@@ -146,7 +146,7 @@ export function HabitsTab() {
   return (
     <div className="space-y-4">
       {/* Compact Workspace Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:px-4 [@media(orientation:landscape)_and_(max-height:500px)]:py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-500/20 dark:text-sky-300">
@@ -210,7 +210,7 @@ export function HabitsTab() {
       )}
 
       {/* Streak & Consistency Summary KPIs */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 [@media(orientation:landscape)]:grid-cols-3 [@media(orientation:landscape)_and_(max-height:500px)]:gap-2">
         <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs dark:border-slate-800 dark:bg-slate-900/70">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Today&apos;s Check-Ins
@@ -281,10 +281,10 @@ export function HabitsTab() {
         </div>
       </div>
 
-      {/* Main Responsive 2-Column Layout */}
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      {/* Main Responsive 2-Column Layout (landscape & desktop) */}
+      <div className="grid gap-4 [@media(orientation:landscape)_and_(min-width:640px)]:grid-cols-12 [@media(orientation:landscape)_and_(min-width:640px)]:items-start lg:grid-cols-12 lg:items-start">
         {/* Daily Habits Checklist Column */}
-        <div className="min-w-0 space-y-4 lg:col-span-6">
+        <div className="min-w-0 space-y-4 [@media(orientation:landscape)_and_(min-width:640px)]:col-span-6 lg:col-span-6">
           <section
             aria-label="Today's habits checklist"
             className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900/70"
@@ -579,7 +579,7 @@ export function HabitsTab() {
         </div>
 
         {/* 5-Step Consistency Heatmap Column */}
-        <div className="min-w-0 lg:col-span-6">
+        <div className="min-w-0 [@media(orientation:landscape)_and_(min-width:640px)]:col-span-6 lg:col-span-6">
           <ConsistencyHeatmap
             habits={habits}
             todayLogicalDate={todayLogicalDate}

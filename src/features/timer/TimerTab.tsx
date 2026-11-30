@@ -239,7 +239,7 @@ export function TimerTab() {
   return (
     <div className="space-y-4">
       {/* Compact Workspace Strip + Modal/Drawer Triggers */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:px-4 [@media(orientation:landscape)_and_(max-height:500px)]:py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-500/20 dark:text-rose-300">
@@ -336,13 +336,13 @@ export function TimerTab() {
         </div>
       )}
 
-      {/* Clean Timer + Subjects Layout */}
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      {/* Clean Timer + Subjects Layout (two-column in mobile/tablet landscape & desktop) */}
+      <div className="grid gap-4 [@media(orientation:landscape)_and_(min-width:640px)]:grid-cols-12 [@media(orientation:landscape)_and_(min-width:640px)]:items-start lg:grid-cols-12 lg:items-start">
         {/* Primary Focus Timer + Companion Column */}
-        <div className="min-w-0 space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 [@media(orientation:landscape)_and_(min-width:640px)]:col-span-7 lg:col-span-7">
           <section
             aria-label="Focus timer"
-            className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-800 dark:bg-slate-900/70"
+            className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 [@media(orientation:landscape)_and_(max-height:500px)]:p-4 dark:border-slate-800 dark:bg-slate-900/70"
           >
             {/* Top Controls: Mode Switcher + Sound + Full-Screen */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -523,7 +523,7 @@ export function TimerTab() {
             <div className="my-6 flex flex-col items-center text-center [@media(orientation:landscape)_and_(max-height:500px)]:my-3">
               <div
                 data-testid="timer-clock-readout"
-                className="tabular-nums text-5xl font-extrabold tracking-tight text-slate-950 sm:text-6xl dark:text-white"
+                className="tabular-nums text-5xl font-extrabold tracking-tight text-slate-950 sm:text-6xl [@media(orientation:landscape)_and_(max-height:500px)]:text-4xl dark:text-white"
               >
                 {formattedClock}
               </div>
@@ -611,7 +611,7 @@ export function TimerTab() {
         </div>
 
         {/* Subjects Column */}
-        <div className="min-w-0 lg:col-span-5">
+        <div className="min-w-0 [@media(orientation:landscape)_and_(min-width:640px)]:col-span-5 lg:col-span-5">
           <SubjectManager
             selectedSubjectId={activeTimer.subjectId}
             onSelectSubject={timer.selectSubject}

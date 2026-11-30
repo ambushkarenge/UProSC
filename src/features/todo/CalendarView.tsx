@@ -209,7 +209,7 @@ export function CalendarView({
   return (
     <section
       aria-label="Task and deadline calendar"
-      className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900/70"
+      className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 [@media(orientation:landscape)_and_(max-height:500px)]:p-3.5 dark:border-slate-800 dark:bg-slate-900/70"
     >
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -376,7 +376,7 @@ export function CalendarView({
                   aria-label={ariaSummaryParts}
                   aria-pressed={isSelected}
                   onClick={() => onSelectDate(cell.date)}
-                  className={`flex min-h-[3.35rem] flex-col justify-between rounded-xl border p-1 text-left transition [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[2.85rem] ${
+                  className={`flex min-h-[3.35rem] flex-col justify-between rounded-xl border p-1 text-left transition [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[2.45rem] ${
                     isSelected
                       ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/40 dark:border-emerald-500 dark:bg-emerald-950/40'
                       : isToday

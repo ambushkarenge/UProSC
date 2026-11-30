@@ -285,7 +285,7 @@ export function TodoTab() {
   return (
     <div className="space-y-4">
       {/* Compact Workspace Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:px-4 [@media(orientation:landscape)_and_(max-height:500px)]:py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-300">
@@ -356,17 +356,21 @@ export function TodoTab() {
         </div>
       )}
 
-      {/* Main Responsive Layout */}
+      {/* Main Responsive Layout (two-column in mobile/tablet landscape & desktop) */}
       <div
         className={
           calendarCollapsed
             ? 'space-y-4'
-            : 'grid gap-4 lg:grid-cols-12 lg:items-start'
+            : 'grid gap-4 [@media(orientation:landscape)_and_(min-width:640px)]:grid-cols-12 [@media(orientation:landscape)_and_(min-width:640px)]:items-start lg:grid-cols-12 lg:items-start'
         }
       >
         {/* Tasks + Multi-Day Plans Column */}
         <div
-          className={`min-w-0 space-y-4 ${calendarCollapsed ? '' : 'lg:col-span-7'}`}
+          className={`min-w-0 space-y-4 ${
+            calendarCollapsed
+              ? ''
+              : '[@media(orientation:landscape)_and_(min-width:640px)]:col-span-7 lg:col-span-7'
+          }`}
         >
           {/* Quick-Add & Selected Day Task List */}
           <section
@@ -725,7 +729,13 @@ export function TodoTab() {
         </div>
 
         {/* Collapsible Monthly / Weekly Calendar Column */}
-        <div className={calendarCollapsed ? '' : 'min-w-0 lg:col-span-5'}>
+        <div
+          className={
+            calendarCollapsed
+              ? ''
+              : 'min-w-0 [@media(orientation:landscape)_and_(min-width:640px)]:col-span-5 lg:col-span-5'
+          }
+        >
           <CalendarView
             todayLogicalDate={todayLogicalDate}
             selectedDate={selectedDate}

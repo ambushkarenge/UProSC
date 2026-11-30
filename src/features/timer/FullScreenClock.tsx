@@ -71,7 +71,7 @@ export function FullScreenClock({
       role="dialog"
       aria-modal="true"
       aria-label="Full-screen focus clock"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-50 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-slate-900 dark:bg-slate-950 dark:text-slate-50"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-50 pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-slate-900 [@media(orientation:landscape)_and_(max-height:500px)]:pt-[max(0.5rem,env(safe-area-inset-top))] [@media(orientation:landscape)_and_(max-height:500px)]:pb-[max(0.5rem,env(safe-area-inset-bottom))] dark:bg-slate-950 dark:text-slate-50"
     >
       {/* Top Bar */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2">
@@ -150,7 +150,7 @@ export function FullScreenClock({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:max-w-xs">
           {isIdle && (
             <button
               type="button"

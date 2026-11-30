@@ -1,6 +1,6 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 5 Complete — Paused before Phase 6 (Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit)** (awaiting user's explicit go-ahead to start Phase 6).  
+**Current Status:** **Phase 6 Complete (Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit)** — all 6 roadmap phases implemented and verified locally (`tsc`, `vitest`, `build`); ready for `git push origin main` and optional live mobile/Lighthouse smoke checks on `https://uprosc.ambush-darth.workers.dev`.  
 **Last Updated:** 2026-11-30
 
 ---
@@ -65,12 +65,19 @@
   - `src/features/habits/habitOptions.ts`, `src/features/habits/HabitComposerModal.tsx`, `src/features/habits/ConsistencyHeatmap.tsx`, and `src/features/habits/HabitsTab.tsx` (5:00 AM Today logical-day habit checklist feeding Ring 3 & Productivity Score, custom Lucide icons & colors, quick-starter presets, Edit/Archive/Restore/Delete, 7-day cadence dots, 12W/16W/24W 5-step heatmap with hover/touch Day Inspector & backfill toggles)
   - Extended `src/store/useAppStore.ts` (`updateHabit`, `deleteHabit`, defensive `completedDates`/`completedDateUpdatedAt` hydration normalization), `src/sync/merge.ts` (chronologically deterministic `mergeHabitRecords` & remote habit normalization), `worker/sync.ts` (authoritative server habit return when stale per-date habit push is superseded), and wired `HabitsTab` into `src/App.tsx`
   - Tests added/updated: `src/utils/__tests__/habitStats.test.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
+- **Phase 6 Implemented Files & Features:**
+  - `src/subapps/types.ts` and `src/subapps/registry.ts` (`{ id, name, icon, description, component }` plugin registry with `React.lazy` code-split sub-app bundles)
+  - `src/components/SubAppHost/AppLauncherPopover.tsx` and `src/components/SubAppHost/SubAppDrawer.tsx` (9-dot App Launcher + global `Cmd/Ctrl + K` shortcut, live keyword filter, responsive slide-over right drawer on desktop / safe-area bottom sheet on mobile rendered over the active tab without interrupting running timers)
+  - `src/subapps/ambient-audio/ambientAudioEngine.ts` and `AmbientAudioSubApp.tsx` (100% offline Web Audio API brown noise, pink noise, modulated steady rain, and 136Hz+140Hz alpha focus drone with master volume ramping, optional auto-pause with focus timer, and uninterrupted background playback after closing the drawer)
+  - `src/subapps/backup-sync/backupUtils.ts`, `BackupSyncSubApp.tsx`, and `importBackupForActiveUser` in `src/store/useAppStore.ts` (strictly user-scoped JSON export/restore with schema validation, Merge CRDT/LWW vs Replace modes, and Sync Diagnostics inspecting network/sync status, dirty delta queue, tombstones, IndexedDB mirrors, and Service Worker/Cache API readiness)
+  - **Landscape Optimization & PWA Audit:** Updated `AppHeader.tsx` (compact short-landscape brand/controls + live audio indicator dot), `App.tsx`, `ModalDialog.tsx`, `AccountSyncModal.tsx`, `TimerTab.tsx`, `FullScreenClock.tsx`, `TodoTab.tsx`, `CalendarView.tsx`, `HabitsTab.tsx`, `ConsistencyHeatmap.tsx` (two-column landscape grids at `>= 640px` landscape, 3-column habit KPI strip in landscape, short-viewport height compaction, and all 4 `env(safe-area-inset-*)` margins), and `vite.config.ts` (`manifest.orientation: 'any'`, `id: '/'`, and vendor chunk splitting producing 16 precached SW entries with zero chunk-size warnings)
+  - Tests added/updated: `src/subapps/__tests__/registry.test.ts`, `src/subapps/ambient-audio/__tests__/ambientAudio.test.tsx`, `src/subapps/backup-sync/__tests__/backupSync.test.tsx`, `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, `src/__tests__/pwaAudit.test.ts`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted and Next.js `.gitignore` replaced.
-- **Verified Local Toolchain & Phase 5 Checks:**
+- **Verified Local Toolchain & Phase 6 Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`100` tests across `20` test files, verified across `America/New_York`, `UTC`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
-  - `npm run build` passing (generates `dist/manifest.webmanifest`, `dist/sw.js` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+  - `npx vitest run` passing (`112` tests across `25` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark themes)
+  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `612.67 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
 
 ---
 
@@ -127,13 +134,13 @@
   - [x] 5-step (`0%` to `100%`) GitHub/HabitKit consistency heatmap
   - [x] Per-date habit check-in merge timestamps (`completedDateUpdatedAt`) for conflict-free multi-device sync
   - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
-- [ ] **Phase 6: Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit**
-  - [ ] `src/subapps/registry.ts` plugin contract & 9-dot / `Cmd+K` launcher
-  - [ ] Slide-over drawer (desktop) / full-height bottom sheet (mobile) keeping timer uninterrupted
-  - [ ] Starter sub-apps (Ambient Focus Audio, User-Scoped JSON Backup/Restore + Sync Diagnostics)
-  - [ ] **Landscape Optimization** (compact short-viewport header/nav + user/sync controls, left/right safe areas, two-column landscape layouts across tabs & full-screen clock)
-  - [ ] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
-  - [ ] Offline airplane-mode, multi-user isolation, 2-device sync, mobile PWA & Lighthouse verification
+- [x] **Phase 6: Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit**
+  - [x] `src/subapps/registry.ts` plugin contract & 9-dot / `Cmd+K` launcher
+  - [x] Slide-over drawer (desktop) / full-height bottom sheet (mobile) keeping timer uninterrupted
+  - [x] Starter sub-apps (Ambient Focus Audio, User-Scoped JSON Backup/Restore + Sync Diagnostics)
+  - [x] **Landscape Optimization** (compact short-viewport header/nav + user/sync controls, left/right safe areas, two-column landscape layouts across tabs & full-screen clock)
+  - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
+  - [x] Automated offline PWA, manifest/SW, multi-user isolation & sync diagnostics audit (`pwaAudit.test.ts`, `backupSync.test.tsx`, `syncWorker.test.ts`; live physical device / Airplane Mode / Lighthouse verification on `https://uprosc.ambush-darth.workers.dev` remains manual after push)
 
 ---
 
@@ -165,7 +172,9 @@
 - **2026-11-30 — Phase 4 Implemented & Verified:** Built Tab 2 (`TodoTab.tsx`, `TaskComposerModal.tsx`, `CalendarView.tsx`) plus `taskSplit.ts` and `icsExport.ts`; added user-scoped `updateTask`, `createMultiDayPlan`, `updateMultiDayPlan`, and `deleteMultiDayPlan` store actions with per-entity tombstones/dirty sync tracking; wired `TodoTab` into `App.tsx`; verified `npx tsc --noEmit`, `npx vitest run` (`90` tests across `18` files and 3 timezones + 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 - **2026-11-30 — Phase 5 Implemented & Verified:** Built Tab 3 (`HabitsTab.tsx`, `ConsistencyHeatmap.tsx`, `HabitComposerModal.tsx`, `habitOptions.ts`) and `habitStats.ts`; added `updateHabit` & `deleteHabit` store actions with tombstones and defensive normalization; refined deterministic per-date `completedDateUpdatedAt` merging (`merge.ts`) and stale-push convergence (`worker/sync.ts`); wired `HabitsTab` into `App.tsx`; verified `npx tsc --noEmit`, `npx vitest run` (`100` tests across `20` files and 3 timezones + 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 
+- **2026-11-30 — Phase 6 Implemented & Verified:** Built modular sub-app plugin registry (`src/subapps/types.ts`, `registry.ts`), 9-dot/`Cmd+K` launcher (`AppLauncherPopover.tsx`), and responsive slide-over drawer / mobile bottom sheet (`SubAppDrawer.tsx`) layered cleanly over active tabs without interrupting running timers; added offline Web Audio Ambient Focus Audio (`ambientAudioEngine.ts`, `AmbientAudioSubApp.tsx`) and strictly user-scoped JSON Backup/Restore + Sync Diagnostics (`backupUtils.ts`, `BackupSyncSubApp.tsx`, `importBackupForActiveUser`); implemented Landscape Optimization across App shell, Header, Modals, Full-Screen Clock, Tab 1, Tab 2/Calendar, and Tab 3/Heatmap; updated PWA manifest (`orientation: 'any'`, `id: '/'`) and vendor/sub-app code splitting (`16` SW precache entries); verified `npx tsc --noEmit`, `npx vitest run` (`112` tests across `25` files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
+
 ---
 
 ## 4. Next Immediate Step
-Wait for the user's explicit go-ahead to start **Phase 6** (`Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit`).
+Push `main` to GitHub (`git push origin main`) so Cloudflare Workers auto-deploys Phase 6 to `https://uprosc.ambush-darth.workers.dev`, then run final manual real-device smoke checks (iOS Safari Add to Home Screen, Android Chrome Install App, Airplane Mode reload, 2-device sync, and Lighthouse PWA audit).

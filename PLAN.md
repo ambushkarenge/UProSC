@@ -214,13 +214,14 @@ export interface Habit extends SyncableRecord {
   - `[NEW]` `src/features/habits/HabitsTab.tsx`, `ConsistencyHeatmap.tsx`, `HabitComposerModal.tsx`, `habitOptions.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`
   - `[MODIFY]` `src/store/useAppStore.ts` (`updateHabit`, `deleteHabit`, defensive habit normalization), `src/sync/merge.ts` (sorted deterministic `completedDateUpdatedAt` merge across devices), `worker/sync.ts` (authoritative stale-push convergence), `src/App.tsx`, `src/store/__tests__/useAppStore.test.ts`, `src/sync/__tests__/merge.test.ts`, `worker/__tests__/syncWorker.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`
 
-### Phase 6: Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit
+### Phase 6 (Complete): Modular Sub-Apps Architecture, Landscape Optimization & Full PWA Audit
 - **Goal:** Implement `src/subapps/registry.ts` plugin registry, 9-dot App Launcher (`Cmd/Ctrl + K`), responsive Drawer (desktop) / Bottom Sheet (mobile) overlay keeping active timers uninterrupted, starter sub-apps (Ambient Focus Audio + User-Scoped JSON Backup/Sync Diagnostics), **Landscape Optimization** across all 3 tabs + Header user/sync pill + Full-Screen Timer (handling short viewports, left/right notched safe areas `env(safe-area-inset-left/right)`, and split two-column layouts on mobile/tablet landscape), and full offline/cross-platform PWA audit.
 - **Web Dev Concepts:** Plugin/registry architecture, `React.lazy` & `Suspense` code splitting, global keyboard shortcuts & accessible modals, Web Audio noise synthesis, responsive `orientation: landscape` & short-viewport (`max-height`) CSS/Tailwind layouts + safe-area insets, Lighthouse PWA & offline verification.
 - **Files:**
-  - `[NEW]` `src/subapps/types.ts`, `src/subapps/registry.ts`, `src/components/SubAppHost/AppLauncherPopover.tsx`, `SubAppDrawer.tsx`
-  - `[NEW]` `src/subapps/ambient-audio/*`, `src/subapps/backup-sync/*` (user-scoped backup export/import + sync diagnostics/conflict inspector)
-  - `[MODIFY]` App shell, Header (including user/sync pill), Full-Screen Timer, Calendar, and Heatmap layouts for **Landscape Optimization**
+  - `[NEW]` `src/subapps/types.ts`, `src/subapps/registry.ts`, `src/components/SubAppHost/AppLauncherPopover.tsx`, `src/components/SubAppHost/SubAppDrawer.tsx`
+  - `[NEW]` `src/subapps/ambient-audio/ambientAudioEngine.ts`, `AmbientAudioSubApp.tsx`, `src/subapps/backup-sync/backupUtils.ts`, `BackupSyncSubApp.tsx` (user-scoped backup export/import + sync diagnostics/conflict inspector)
+  - `[NEW]` `src/subapps/__tests__/registry.test.ts`, `src/subapps/ambient-audio/__tests__/ambientAudio.test.tsx`, `src/subapps/backup-sync/__tests__/backupSync.test.tsx`, `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, `src/__tests__/pwaAudit.test.ts`
+  - `[MODIFY]` `src/App.tsx`, `src/components/Header/AppHeader.tsx`, `src/components/Header/AccountSyncModal.tsx`, `src/components/ModalDialog.tsx`, `src/features/timer/TimerTab.tsx`, `FullScreenClock.tsx`, `src/features/todo/TodoTab.tsx`, `CalendarView.tsx`, `src/features/habits/HabitsTab.tsx`, `ConsistencyHeatmap.tsx`, `src/store/useAppStore.ts`, `vite.config.ts` (`orientation: 'any'`, `id: '/'`, Rollup/Rolldown vendor chunking), `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`
 
 ---
 
