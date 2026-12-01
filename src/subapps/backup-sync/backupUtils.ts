@@ -8,6 +8,7 @@ import {
 import type { MergeableAppCollections, SyncEntityEnvelope } from '../../sync/types';
 import type {
   ActiveTimerState,
+  CalendarEvent,
   DDayGoal,
   DirtyEntityRef,
   Habit,
@@ -22,6 +23,10 @@ import type {
   UserProfile,
   UserSettingsData,
 } from '../../types/domain';
+import {
+  normalizeCalendarEventRecord,
+  sortCalendarEvents,
+} from '../../utils/calendarEvents';
 import { applyNormalizedTaskSchedule } from '../../utils/reminders';
 import { normalizeThemePreference } from '../../utils/theme';
 
@@ -45,6 +50,7 @@ export interface UProSCUserBackupData {
   multiDayPlans: MultiDayTaskPlan[];
   habits: Habit[];
   dDayGoals: DDayGoal[];
+  calendarEvents?: CalendarEvent[];
   activeTimer: ActiveTimerState;
   activeTimerUpdatedAt: number;
   tombstones: Record<string, SyncTombstone>;
@@ -67,6 +73,7 @@ export interface BackupSummaryCounts {
   multiDayPlans: number;
   habits: number;
   dDayGoals: number;
+  calendarEvents: number;
   tombstones: number;
 }
 
@@ -184,6 +191,7 @@ export function buildUserBackupPayload(
       multiDayPlans: cloneJson(collections.multiDayPlans),
       habits: cloneJson(collections.habits),
       dDayGoals: cloneJson(collections.dDayGoals),
+      calendarEvents: cloneJson(collections.calendarEvents ?? []),
       activeTimer: cloneJson(collections.activeTimer),
       activeTimerUpdatedAt: collections.activeTimerUpdatedAt,
       tombstones: cloneJson(collections.tombstones),
@@ -204,6 +212,7 @@ export function summarizeBackup(backup: UProSCUserBackup): BackupSummary {
       multiDayPlans: backup.data.multiDayPlans.length,
       habits: backup.data.habits.length,
       dDayGoals: backup.data.dDayGoals.length,
+      calendarEvents: backup.data.calendarEvents?.length ?? 0,
       tombstones: Object.keys(backup.data.tombstones).length,
     },
   };
@@ -398,6 +407,14 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
       )
     : [];
 
+  const calendarEvents = Array.isArray(data.calendarEvents)
+    ? sortCalendarEvents(
+        data.calendarEvents
+          .map((item) => normalizeCalendarEventRecord(item, exportedAt))
+          .filter((item): item is CalendarEvent => item !== null),
+      )
+    : [];
+
   const tombstones: Record<string, SyncTombstone> = {};
   if (data.tombstones && typeof data.tombstones === 'object') {
     for (const [key, value] of Object.entries(data.tombstones)) {
@@ -452,6 +469,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
       multiDayPlans,
       habits,
       dDayGoals,
+      calendarEvents,
       activeTimer: normalizeActiveTimer(data.activeTimer),
       activeTimerUpdatedAt:
         typeof data.activeTimerUpdatedAt === 'number' &&
@@ -548,6 +566,15 @@ function buildEnvelopesFromBackup(
       deletedAt: null,
     });
   }
+  for (const ev of data.calendarEvents ?? []) {
+    envelopes.push({
+      entityType: 'calendarEvent',
+      entityId: ev.id,
+      data: ev,
+      updatedAt: ev.updatedAt ?? backup.exportedAt,
+      deletedAt: null,
+    });
+  }
 
   for (const tomb of Object.values(data.tombstones)) {
     envelopes.push({
@@ -620,6 +647,11 @@ function markDirtyChangedEntities(
   diffList('multiDayPlan', before.multiDayPlans, after.multiDayPlans);
   diffList('habit', before.habits, after.habits);
   diffList('dday', before.dDayGoals, after.dDayGoals);
+  diffList(
+    'calendarEvent',
+    before.calendarEvents ?? [],
+    after.calendarEvents ?? [],
+  );
 
   if (
     JSON.stringify(before.activeTimer) !== JSON.stringify(after.activeTimer)
@@ -692,6 +724,7 @@ export function applyBackupToCollections(
   const multiDayPlans = stampItems(data.multiDayPlans);
   const habits = stampItems(data.habits);
   const dDayGoals = normalizeSingleMainDDayGoal(stampItems(data.dDayGoals));
+  const calendarEvents = sortCalendarEvents(stampItems(data.calendarEvents ?? []));
 
   stampReplaceRemoved('subject', current.subjects, subjects);
   stampReplaceRemoved('session', current.sessions, sessions);
@@ -699,6 +732,11 @@ export function applyBackupToCollections(
   stampReplaceRemoved('multiDayPlan', current.multiDayPlans, multiDayPlans);
   stampReplaceRemoved('habit', current.habits, habits);
   stampReplaceRemoved('dday', current.dDayGoals, dDayGoals);
+  stampReplaceRemoved(
+    'calendarEvent',
+    current.calendarEvents ?? [],
+    calendarEvents,
+  );
 
   const nextActiveTimer =
     current.activeTimer.status !== 'idle' && data.activeTimer.status === 'idle'
@@ -723,6 +761,7 @@ export function applyBackupToCollections(
     multiDayPlans,
     habits,
     dDayGoals,
+    calendarEvents,
     activeTimer: nextActiveTimer,
     activeTimerUpdatedAt: nextActiveTimerUpdatedAt,
     tombstones,

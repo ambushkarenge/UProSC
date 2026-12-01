@@ -1,5 +1,6 @@
 import type {
   ActiveTimerState,
+  CalendarEvent,
   DDayGoal,
   Habit,
   LogicalDate,
@@ -10,6 +11,7 @@ import type {
   TodoTask,
   UserSettingsData,
 } from '../types/domain';
+import { normalizeCalendarEventRecord } from '../utils/calendarEvents';
 import { applyNormalizedTaskSchedule } from '../utils/reminders';
 import { normalizeThemePreference } from '../utils/theme';
 import type {
@@ -358,6 +360,24 @@ function findEntityInCollections(
         deletedAt: null,
       };
     }
+    case 'calendarEvent': {
+      const found = (collections.calendarEvents ?? []).find(
+        (item) => item.id === entityId,
+      );
+      if (found) {
+        const updatedAt = found.updatedAt ?? 0;
+        if (!tombstone || updatedAt >= tombstone.deletedAt) {
+          return {
+            entityType: 'calendarEvent',
+            entityId: found.id,
+            data: { ...found, updatedAt },
+            updatedAt,
+            deletedAt: null,
+          };
+        }
+      }
+      break;
+    }
   }
 
   if (tombstone) {
@@ -436,6 +456,9 @@ export function collectAllDirtyRefs(
   }
   for (const goal of collections.dDayGoals) {
     mark('dday', goal.id, goal.updatedAt ?? nowMs);
+  }
+  for (const event of collections.calendarEvents ?? []) {
+    mark('calendarEvent', event.id, event.updatedAt ?? nowMs);
   }
   if (collections.activeTimerUpdatedAt > 0) {
     mark('activeTimer', 'activeTimer', collections.activeTimerUpdatedAt);
@@ -523,6 +546,7 @@ export function applyRemoteEnvelopesToCollections(
     multiDayPlans: collections.multiDayPlans.slice(),
     habits: collections.habits.slice(),
     dDayGoals: collections.dDayGoals.slice(),
+    calendarEvents: (collections.calendarEvents ?? []).slice(),
     tombstones: { ...collections.tombstones },
     dirtyEntities: { ...collections.dirtyEntities },
   };
@@ -661,6 +685,30 @@ export function applyRemoteEnvelopesToCollections(
         }
         break;
       }
+      case 'calendarEvent': {
+        if (deleted || !merged.data) {
+          next.calendarEvents = removeById(
+            next.calendarEvents ?? [],
+            remote.entityId,
+          );
+        } else {
+          const normalizedEvent = normalizeCalendarEventRecord(
+            {
+              ...(merged.data as CalendarEvent),
+              id: remote.entityId,
+              updatedAt: merged.updatedAt,
+            },
+            merged.updatedAt,
+          );
+          if (normalizedEvent) {
+            next.calendarEvents = upsertById(
+              next.calendarEvents ?? [],
+              normalizedEvent,
+            );
+          }
+        }
+        break;
+      }
     }
   }
 
@@ -693,7 +741,8 @@ export function isValidSyncEntityType(value: string): value is SyncEntityType {
     value === 'multiDayPlan' ||
     value === 'habit' ||
     value === 'dday' ||
-    value === 'activeTimer'
+    value === 'activeTimer' ||
+    value === 'calendarEvent'
   );
 }
 

@@ -46,6 +46,7 @@ const FRIENDLY_ENTITY_LABELS: Record<SyncEntityType, string> = {
   habit: 'Habit',
   dday: 'Goal',
   activeTimer: 'Active timer',
+  calendarEvent: 'Calendar event',
 };
 
 function formatTimestampCompact(ts: number | null): string {
@@ -430,7 +431,8 @@ export function BackupSyncSubApp(_props: SubAppComponentProps) {
                 {parsedDraft.summary.counts.tasks} tasks ·{' '}
                 {parsedDraft.summary.counts.multiDayPlans} plans ·{' '}
                 {parsedDraft.summary.counts.habits} habits ·{' '}
-                {parsedDraft.summary.counts.dDayGoals} goals
+                {parsedDraft.summary.counts.dDayGoals} goals ·{' '}
+                {parsedDraft.summary.counts.calendarEvents} events
               </p>
 
               <div className="mt-2.5 flex flex-wrap gap-2">

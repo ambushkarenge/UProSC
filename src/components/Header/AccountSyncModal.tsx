@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  Calendar,
   Check,
   ChevronRight,
   Cloud,
   CloudOff,
   Database,
+  Link2,
   LogOut,
   Monitor,
   Moon,
@@ -15,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Unlink,
   User,
   UserPlus,
   X,
@@ -24,9 +27,13 @@ import {
   readAccountRegistrySync,
   subscribeAccountRegistry,
 } from '../../store/accountManager';
-import { useAppStore } from '../../store/useAppStore';
+import {
+  applySyncedResultForUser,
+  useAppStore,
+} from '../../store/useAppStore';
 import { useAmbientAudioState } from '../../subapps/ambient-audio/ambientAudioEngine';
 import { SUBAPP_REGISTRY } from '../../subapps/registry';
+import { defaultSyncApiClient } from '../../sync/apiClient';
 import {
   createLocalProfileAndSwitch,
   loginCloudAccount,
@@ -37,6 +44,7 @@ import {
   syncEngine,
   useSyncStatus,
 } from '../../sync/syncEngine';
+import type { GoogleCalendarStatusDTO } from '../../sync/types';
 import type { ThemePreference } from '../../types/domain';
 import { normalizeThemePreference } from '../../utils/theme';
 
@@ -103,10 +111,20 @@ export function AccountSyncModal({
   const [copyLocalData, setCopyLocalData] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [googleStatus, setGoogleStatus] =
+    useState<GoogleCalendarStatusDTO | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: 'error' | 'info' | 'success';
     text: string;
   } | null>(null);
+
+  const currentProfile =
+    registry.profiles.find((p) => p.id === registry.activeUserId) ??
+    registry.profiles[0];
+  const currentProfileId = currentProfile?.id ?? '';
+  const currentProfileMode = currentProfile?.mode ?? 'local';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -125,6 +143,42 @@ export function AccountSyncModal({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || currentProfileMode !== 'cloud' || !currentProfileId) {
+      setGoogleStatus(null);
+      setGoogleLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setGoogleLoading(true);
+    defaultSyncApiClient
+      .getGoogleCalendarStatus(currentProfileId)
+      .then((status) => {
+        if (cancelled) return;
+        setGoogleStatus({
+          configured: Boolean(status?.configured),
+          connected: Boolean(status?.connected),
+          googleEmail: status?.googleEmail ?? null,
+          calendarId: status?.calendarId ?? 'primary',
+          lastSyncedAt: status?.lastSyncedAt ?? null,
+          lastSyncStatus: status?.lastSyncStatus ?? 'idle',
+          lastSyncError: status?.lastSyncError ?? null,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setGoogleStatus(null);
+      })
+      .finally(() => {
+        if (!cancelled) setGoogleLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentProfileId, currentProfileMode]);
 
   if (!isOpen) {
     return null;
@@ -248,6 +302,111 @@ export function AccountSyncModal({
       tone: 'info',
       text: 'Signed out. Your study data stays safely on this device.',
     });
+  };
+
+  const handleConnectGoogleCalendar = async () => {
+    setFeedback(null);
+    setGoogleBusy(true);
+    try {
+      const { authUrl } = await defaultSyncApiClient.connectGoogleCalendar({
+        userId: activeProfile.id,
+        redirectAfter: '/',
+      });
+      if (typeof window !== 'undefined' && authUrl) {
+        window.location.assign(authUrl);
+      }
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not start Google Calendar connection.',
+      });
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleSyncGoogleCalendar = async () => {
+    setFeedback(null);
+    setGoogleBusy(true);
+    try {
+      if (syncStatus.pendingCount > 0) {
+        await syncEngine.syncNow({ force: true, reason: 'manual' });
+      }
+      const timeZone =
+        typeof Intl !== 'undefined'
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : undefined;
+      const result = await defaultSyncApiClient.syncGoogleCalendar({
+        userId: activeProfile.id,
+        tzOffsetMinutes: -new Date().getTimezoneOffset(),
+        timeZone,
+      });
+      await applySyncedResultForUser(activeProfile.id, result.events, {});
+      setGoogleStatus((prev) => ({
+        configured: true,
+        connected: true,
+        googleEmail: result.googleEmail ?? prev?.googleEmail ?? null,
+        calendarId: prev?.calendarId ?? 'primary',
+        lastSyncedAt: result.lastSyncedAt,
+        lastSyncStatus: 'ok',
+        lastSyncError: null,
+      }));
+      const totalChanges = result.pushed + result.pulled + result.deleted;
+      setFeedback({
+        tone: 'success',
+        text:
+          totalChanges === 0
+            ? 'Google Calendar is already up to date.'
+            : `Google Calendar synced (${result.pushed} uploaded, ${result.pulled} updated).`,
+      });
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not sync with Google Calendar right now.',
+      });
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleDisconnectGoogleCalendar = async () => {
+    setFeedback(null);
+    setGoogleBusy(true);
+    try {
+      await defaultSyncApiClient.disconnectGoogleCalendar(activeProfile.id);
+      setGoogleStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              connected: false,
+              googleEmail: null,
+              lastSyncedAt: null,
+              lastSyncStatus: 'idle',
+              lastSyncError: null,
+            }
+          : null,
+      );
+      setFeedback({
+        tone: 'info',
+        text: 'Google Calendar unlinked. Your saved events remain on this device.',
+      });
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        text:
+          error instanceof Error
+            ? error.message
+            : 'Could not unlink Google Calendar.',
+      });
+    } finally {
+      setGoogleBusy(false);
+    }
   };
 
   return (
@@ -412,6 +571,91 @@ export function AccountSyncModal({
             })}
           </div>
         </div>
+
+        {/* Google Calendar Sync */}
+        <section
+          aria-label="Google Calendar sync"
+          className="mt-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  Google Calendar
+                </h3>
+                {activeProfile.mode === 'local' ? (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Sign in to a Cloud account to connect and sync Google Calendar.
+                  </p>
+                ) : googleLoading ? (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Checking Google Calendar connection…
+                  </p>
+                ) : !googleStatus?.configured ? (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Not turned on for this server yet. You can use Import Calendar &amp; Export Calendar in Tasks anytime.
+                  </p>
+                ) : googleStatus.connected ? (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {googleStatus.googleEmail
+                      ? `Connected as ${googleStatus.googleEmail}`
+                      : 'Connected to Google Calendar'}{' '}
+                    · Last synced: {formatSyncTimestamp(googleStatus.lastSyncedAt)}
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Sync classes, exams, and study events both ways with Google Calendar.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {activeProfile.mode === 'cloud' &&
+              !googleLoading &&
+              googleStatus?.configured && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {googleStatus.connected ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleSyncGoogleCalendar()}
+                        disabled={googleBusy}
+                        className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition hover:bg-sky-500 disabled:opacity-60"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${googleBusy ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        Sync Google Calendar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDisconnectGoogleCalendar()}
+                        disabled={googleBusy}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <Unlink className="h-3 w-3" aria-hidden="true" />
+                        Disconnect
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleConnectGoogleCalendar()}
+                      disabled={googleBusy}
+                      className="inline-flex items-center gap-1 rounded-xl bg-sky-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-xs transition hover:bg-sky-500 disabled:opacity-60"
+                    >
+                      <Link2 className="h-3 w-3" aria-hidden="true" />
+                      Connect Google Calendar
+                    </button>
+                  )}
+                </div>
+              )}
+          </div>
+        </section>
 
         {/* Backup & Data + More Tools */}
         <div

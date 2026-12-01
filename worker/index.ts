@@ -4,6 +4,13 @@ import {
   handleMe,
   handleRegister,
 } from './auth';
+import {
+  handleGoogleCalendarCallback,
+  handleGoogleCalendarConnect,
+  handleGoogleCalendarDisconnect,
+  handleGoogleCalendarStatus,
+  handleGoogleCalendarSync,
+} from './googleCalendar';
 import { handleSyncMeta, handleSyncPushPull } from './sync';
 import { type WorkerEnv, errorResponse } from './types';
 
@@ -31,6 +38,21 @@ const worker = {
         }
         if (pathname === '/api/sync' && request.method === 'POST') {
           return await handleSyncPushPull(request, env);
+        }
+        if (pathname === '/api/google-calendar/status' && request.method === 'GET') {
+          return await handleGoogleCalendarStatus(request, env);
+        }
+        if (pathname === '/api/google-calendar/connect' && request.method === 'POST') {
+          return await handleGoogleCalendarConnect(request, env);
+        }
+        if (pathname === '/api/google-calendar/callback' && request.method === 'GET') {
+          return await handleGoogleCalendarCallback(request, env);
+        }
+        if (pathname === '/api/google-calendar/sync' && request.method === 'POST') {
+          return await handleGoogleCalendarSync(request, env);
+        }
+        if (pathname === '/api/google-calendar/disconnect' && request.method === 'POST') {
+          return await handleGoogleCalendarDisconnect(request, env);
         }
 
         return errorResponse(

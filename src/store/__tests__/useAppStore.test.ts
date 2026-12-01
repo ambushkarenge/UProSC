@@ -707,4 +707,71 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
     expect(useAppStore.getState().themePreference).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
+
+  it('adds, updates, deletes, deduplicates imported CalendarEvents, and isolates them per user profile', async () => {
+    const added = useAppStore.getState().addCalendarEvent({
+      title: 'CS 201 Lecture',
+      startDate: '2026-12-05',
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:15',
+      category: 'class',
+      location: 'Gates 101',
+    });
+
+    expect(useAppStore.getState().calendarEvents).toHaveLength(1);
+    expect(
+      useAppStore.getState().dirtyEntities[`calendarEvent:${added.id}`],
+    ).toBeDefined();
+
+    useAppStore.getState().updateCalendarEvent(added.id, {
+      location: 'Gates 205',
+    });
+    expect(useAppStore.getState().calendarEvents?.[0].location).toBe(
+      'Gates 205',
+    );
+
+    // Import 2 events with externalUid -> second identical import skips duplicates, updated import updates cleanly
+    const firstImport = useAppStore.getState().importCalendarEvents([
+      {
+        title: 'Physics Exam',
+        startDate: '2026-12-10',
+        allDay: false,
+        startTime: '14:00',
+        endTime: '16:00',
+        category: 'exam',
+        externalSource: 'ics',
+        externalUid: 'exam-phys-1',
+      },
+    ]);
+    expect(firstImport).toEqual({ added: 1, updated: 0, skipped: 0 });
+
+    const duplicateImport = useAppStore.getState().importCalendarEvents([
+      {
+        title: 'Physics Exam',
+        startDate: '2026-12-10',
+        allDay: false,
+        startTime: '14:00',
+        endTime: '16:00',
+        category: 'exam',
+        externalSource: 'ics',
+        externalUid: 'exam-phys-1',
+      },
+    ]);
+    expect(duplicateImport).toEqual({ added: 0, updated: 0, skipped: 1 });
+    expect(useAppStore.getState().calendarEvents).toHaveLength(2);
+
+    // Profile 2 does NOT see Profile 1's events
+    await createLocalProfileAndSwitch('Calendar Student Two');
+    expect(useAppStore.getState().calendarEvents).toHaveLength(0);
+
+    await switchToUserProfile(DEFAULT_LOCAL_USER_ID);
+    expect(useAppStore.getState().calendarEvents).toHaveLength(2);
+
+    useAppStore.getState().deleteCalendarEvent(added.id);
+    expect(useAppStore.getState().calendarEvents).toHaveLength(1);
+    expect(
+      useAppStore.getState().tombstones[`calendarEvent:${added.id}`],
+    ).toBeDefined();
+  });
 });

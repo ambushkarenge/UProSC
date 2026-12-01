@@ -4,6 +4,7 @@ import {
   mergeSyncEntityEnvelopes,
 } from '../src/sync/merge';
 import type { SyncEntityEnvelope } from '../src/sync/types';
+import { normalizeCalendarEventRecord } from '../src/utils/calendarEvents';
 import { applyNormalizedTaskSchedule } from '../src/utils/reminders';
 import { normalizeThemePreference } from '../src/utils/theme';
 import { authenticateRequest } from './auth';
@@ -15,22 +16,11 @@ import {
   errorResponse,
   jsonResponse,
   parseJsonBody,
+  validateUserMatch,
 } from './types';
 
 function formatRevisionEtag(revision: number): string {
   return `"rev-${revision}"`;
-}
-
-function validateUserMatch(request: Request, authUserId: string): Response | null {
-  const requestedUserId = request.headers.get('X-UProSC-User-Id');
-  if (requestedUserId && requestedUserId !== authUserId) {
-    return errorResponse(
-      409,
-      'user_mismatch',
-      'Active session belongs to a different user. Please sign in again.',
-    );
-  }
-  return null;
 }
 
 function rowToEnvelope(row: DbSyncEntityRow): SyncEntityEnvelope {
@@ -119,6 +109,25 @@ function sanitizeIncomingEnvelope(
       typeof rawTask.scheduledTime === 'string' ? rawTask.scheduledTime : undefined,
       rawTask.reminderMinutesBefore,
     ) as unknown as SyncEntityEnvelope['data'];
+  }
+
+  if (
+    !isDeleted &&
+    candidate.entityType === 'calendarEvent' &&
+    normalizedData &&
+    typeof normalizedData === 'object'
+  ) {
+    const cleanEvent = normalizeCalendarEventRecord(
+      {
+        ...(normalizedData as unknown as Record<string, unknown>),
+        id: normalizedEntityId,
+      },
+      candidate.updatedAt,
+    );
+    if (!cleanEvent) {
+      return null;
+    }
+    normalizedData = cleanEvent as unknown as SyncEntityEnvelope['data'];
   }
 
   return {

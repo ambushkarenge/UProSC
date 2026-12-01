@@ -10,11 +10,13 @@ import {
   Star,
 } from 'lucide-react';
 import type {
+  CalendarEvent,
   DDayGoal,
   LogicalDate,
   MultiDayTaskPlan,
   TodoTask,
 } from '../../types/domain';
+import { doesCalendarEventOccurOnDate } from '../../utils/calendarEvents';
 import {
   addDaysToLogicalDate,
   formatLocalDateParts,
@@ -110,15 +112,17 @@ interface CalendarViewProps {
   tasks: readonly TodoTask[];
   multiDayPlans: readonly MultiDayTaskPlan[];
   dDayGoals: readonly DDayGoal[];
+  calendarEvents?: readonly CalendarEvent[];
   collapsed: boolean;
   onToggleCollapse: () => void;
   onAddTaskOnDate?: (date: LogicalDate) => void;
+  onAddEventOnDate?: (date: LogicalDate) => void;
   onExportDayIcs?: (date: LogicalDate) => void;
 }
 
 /**
  * Collapsible Monthly & Weekly Calendar (CSS Grid) showing daily task loads,
- * active multi-day plan spans, deadlines, and D-Day goal markers.
+ * active multi-day plan spans, scheduled classes/events, and D-Day goal markers.
  */
 export function CalendarView({
   todayLogicalDate,
@@ -127,9 +131,11 @@ export function CalendarView({
   tasks,
   multiDayPlans,
   dDayGoals,
+  calendarEvents = [],
   collapsed,
   onToggleCollapse,
   onAddTaskOnDate,
+  onAddEventOnDate,
   onExportDayIcs,
 }: CalendarViewProps) {
   const [viewMode, setViewMode] = useState<CalendarMode>('month');
@@ -197,6 +203,13 @@ export function CalendarView({
 
   const selectedDayTasksSummary = tasksByDate.get(selectedDate);
   const selectedDayGoals = dDayGoalsByDate.get(selectedDate) ?? [];
+  const selectedDayEvents = useMemo(
+    () =>
+      calendarEvents.filter((event) =>
+        doesCalendarEventOccurOnDate(event, selectedDate),
+      ),
+    [calendarEvents, selectedDate],
+  );
   const selectedDayPlans = useMemo(
     () =>
       multiDayPlans.filter(
@@ -345,6 +358,9 @@ export function CalendarView({
               const plansOnDay = multiDayPlans.filter(
                 (p) => p.startDate <= cell.date && cell.date <= p.endDate,
               );
+              const eventsOnDay = calendarEvents.filter((ev) =>
+                doesCalendarEventOccurOnDate(ev, cell.date),
+              );
               const isToday = cell.date === todayLogicalDate;
               const isSelected = cell.date === selectedDate;
               const allDone =
@@ -357,6 +373,9 @@ export function CalendarView({
                 isToday ? 'Today' : null,
                 summary
                   ? `${summary.completed} of ${summary.total} tasks done`
+                  : null,
+                eventsOnDay.length > 0
+                  ? `${eventsOnDay.length} event${eventsOnDay.length === 1 ? '' : 's'}`
                   : null,
                 plansOnDay.length > 0
                   ? `${plansOnDay.length} multi-day plan${plansOnDay.length === 1 ? '' : 's'}`
@@ -442,6 +461,13 @@ export function CalendarView({
                         {summary.completed}/{summary.total}
                       </span>
                     )}
+
+                    {eventsOnDay.length > 0 && (
+                      <span className="inline-flex items-center gap-0.5 rounded-md bg-sky-500/15 px-1 py-0.5 text-[9px] font-bold tabular-nums leading-none text-sky-700 dark:text-sky-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                        {eventsOnDay.length}
+                      </span>
+                    )}
                   </div>
                 </button>
               );
@@ -453,6 +479,10 @@ export function CalendarView({
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-sky-600" />
               Today
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-sky-500" />
+              Event
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-3 rounded-full bg-emerald-500" />
@@ -479,6 +509,9 @@ export function CalendarView({
                   {selectedDayTasksSummary
                     ? `${selectedDayTasksSummary.completed}/${selectedDayTasksSummary.total} tasks completed`
                     : 'No tasks scheduled'}
+                  {selectedDayEvents.length > 0
+                    ? ` · ${selectedDayEvents.length} event${selectedDayEvents.length === 1 ? '' : 's'}`
+                    : ''}
                 </p>
               </div>
 
@@ -491,12 +524,24 @@ export function CalendarView({
                     className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     <Plus className="h-3 w-3" aria-hidden="true" />
-                    Add
+                    Task
+                  </button>
+                )}
+                {onAddEventOnDate && (
+                  <button
+                    type="button"
+                    onClick={() => onAddEventOnDate(selectedDate)}
+                    aria-label={`Add event on ${formatLogicalDateShort(selectedDate)}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    Event
                   </button>
                 )}
                 {onExportDayIcs &&
                   (Boolean(selectedDayTasksSummary?.total) ||
-                    selectedDayGoals.length > 0) && (
+                    selectedDayGoals.length > 0 ||
+                    selectedDayEvents.length > 0) && (
                     <button
                       type="button"
                       onClick={() => onExportDayIcs(selectedDate)}

@@ -16,6 +16,7 @@ import type { MergeableAppCollections, SyncEntityEnvelope } from '../sync/types'
 import type {
   ActiveTimerState,
   ActivityCategory,
+  CalendarEvent,
   DDayGoal,
   DirtyEntityRef,
   Habit,
@@ -29,6 +30,10 @@ import type {
   ThemePreference,
   TodoTask,
 } from '../types/domain';
+import {
+  normalizeCalendarEventRecord,
+  sortCalendarEvents,
+} from '../utils/calendarEvents';
 import { splitSessionByLogicalDay } from '../utils/date';
 import {
   applyNormalizedTaskSchedule,
@@ -224,6 +229,21 @@ export interface AppStoreState extends PersistedAppData {
   ) => void;
   setMainDDayGoal: (id: string | null) => void;
   deleteDDayGoal: (id: string) => void;
+  addCalendarEvent: (
+    input: Omit<CalendarEvent, 'id' | 'updatedAt' | 'deletedAt'> & {
+      id?: string;
+    },
+  ) => CalendarEvent;
+  updateCalendarEvent: (
+    eventId: string,
+    patch: Partial<
+      Omit<CalendarEvent, 'id' | 'updatedAt' | 'deletedAt'>
+    >,
+  ) => void;
+  deleteCalendarEvent: (eventId: string) => void;
+  importCalendarEvents: (
+    events: readonly Omit<CalendarEvent, 'id' | 'updatedAt' | 'deletedAt'>[],
+  ) => { added: number; updated: number; skipped: number };
   resetAllData: () => void;
 }
 
@@ -245,6 +265,7 @@ function createInitialPersistedData(
     multiDayPlans: [],
     habits: [],
     dDayGoals: [],
+    calendarEvents: [],
     activeTimer: mirror ? mirror.timer : { ...DEFAULT_ACTIVE_TIMER },
     activeTimerUpdatedAt: mirror ? mirror.updatedAt : 0,
     stateUpdatedAt: mirror ? mirror.updatedAt : 0,
@@ -267,6 +288,7 @@ export function extractPersistedAppData(state: PersistedAppData): PersistedAppDa
     multiDayPlans: state.multiDayPlans,
     habits: state.habits,
     dDayGoals: state.dDayGoals,
+    calendarEvents: state.calendarEvents ?? [],
     activeTimer: state.activeTimer,
     activeTimerUpdatedAt: state.activeTimerUpdatedAt,
     stateUpdatedAt: state.stateUpdatedAt,
@@ -360,6 +382,13 @@ function normalizePersistedPartial(
         }))
       : [],
     dDayGoals,
+    calendarEvents: Array.isArray(s.calendarEvents)
+      ? sortCalendarEvents(
+          s.calendarEvents
+            .map((item) => normalizeCalendarEventRecord(item, 0))
+            .filter((item): item is CalendarEvent => item !== null),
+        )
+      : [],
     activeTimer,
     tombstones:
       s.tombstones && typeof s.tombstones === 'object' ? s.tombstones : {},
@@ -1489,6 +1518,202 @@ export const useAppStore = create<AppStoreState>()(
         }));
       },
 
+      addCalendarEvent: (input) => {
+        const now = Date.now();
+        const eventId = input.id?.trim() || createId('ev');
+        const created =
+          normalizeCalendarEventRecord(
+            {
+              ...input,
+              id: eventId,
+              externalSource: input.externalSource ?? 'uprosc',
+              updatedAt: now,
+            },
+            now,
+          ) ?? {
+            id: eventId,
+            title: input.title.trim() || 'Untitled Event',
+            startDate: input.startDate,
+            allDay: true,
+            category: input.category,
+            externalSource: input.externalSource ?? 'uprosc',
+            updatedAt: now,
+          };
+
+        set((state) => ({
+          calendarEvents: sortCalendarEvents([
+            ...(state.calendarEvents ?? []).filter((e) => e.id !== created.id),
+            created,
+          ]),
+          stateUpdatedAt: now,
+          tombstones: withoutTombstone(state.tombstones, 'calendarEvent', created.id),
+          dirtyEntities: withDirtyMark(
+            state.dirtyEntities,
+            'calendarEvent',
+            created.id,
+            now,
+          ),
+        }));
+        return created;
+      },
+
+      updateCalendarEvent: (eventId, patch) => {
+        const now = Date.now();
+        set((state) => {
+          const currentList = state.calendarEvents ?? [];
+          const existing = currentList.find((e) => e.id === eventId);
+          if (!existing) return state;
+
+          const updated = normalizeCalendarEventRecord(
+            {
+              ...existing,
+              ...patch,
+              id: existing.id,
+              updatedAt: now,
+            },
+            now,
+          );
+          if (!updated) return state;
+
+          return {
+            calendarEvents: sortCalendarEvents(
+              currentList.map((e) => (e.id === eventId ? updated : e)),
+            ),
+            stateUpdatedAt: now,
+            tombstones: withoutTombstone(state.tombstones, 'calendarEvent', eventId),
+            dirtyEntities: withDirtyMark(
+              state.dirtyEntities,
+              'calendarEvent',
+              eventId,
+              now,
+            ),
+          };
+        });
+      },
+
+      deleteCalendarEvent: (eventId) => {
+        const now = Date.now();
+        set((state) => ({
+          calendarEvents: (state.calendarEvents ?? []).filter(
+            (e) => e.id !== eventId,
+          ),
+          stateUpdatedAt: now,
+          tombstones: withTombstone(state.tombstones, 'calendarEvent', eventId, now),
+          dirtyEntities: withDirtyMark(
+            state.dirtyEntities,
+            'calendarEvent',
+            eventId,
+            now,
+          ),
+        }));
+      },
+
+      importCalendarEvents: (events) => {
+        const now = Date.now();
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+
+        set((state) => {
+          const nextEvents = (state.calendarEvents ?? []).slice();
+          let nextTombstones = state.tombstones;
+          let nextDirty = state.dirtyEntities;
+
+          const uidIndex = new Map<string, number>();
+          nextEvents.forEach((ev, idx) => {
+            if (ev.externalUid) {
+              uidIndex.set(ev.externalUid, idx);
+            }
+          });
+
+          for (const rawCandidate of events) {
+            const existingIdx = rawCandidate.externalUid
+              ? uidIndex.get(rawCandidate.externalUid)
+              : undefined;
+            const existing =
+              existingIdx !== undefined ? nextEvents[existingIdx] : undefined;
+
+            const normalized = normalizeCalendarEventRecord(
+              {
+                ...rawCandidate,
+                id: existing?.id ?? createId('ev'),
+                externalSource: rawCandidate.externalSource ?? 'ics',
+                googleEventId: existing?.googleEventId ?? rawCandidate.googleEventId,
+                googleEtag: existing?.googleEtag ?? rawCandidate.googleEtag,
+                updatedAt: now,
+              },
+              now,
+            );
+            if (!normalized) {
+              skipped += 1;
+              continue;
+            }
+
+            if (existing && existingIdx !== undefined) {
+              const unchanged =
+                existing.title === normalized.title &&
+                existing.startDate === normalized.startDate &&
+                (existing.endDate ?? existing.startDate) ===
+                  (normalized.endDate ?? normalized.startDate) &&
+                Boolean(existing.allDay) === Boolean(normalized.allDay) &&
+                existing.startTime === normalized.startTime &&
+                existing.endTime === normalized.endTime &&
+                existing.category === normalized.category &&
+                (existing.location ?? '') === (normalized.location ?? '') &&
+                (existing.notes ?? '') === (normalized.notes ?? '');
+
+              if (unchanged) {
+                skipped += 1;
+                continue;
+              }
+              nextEvents[existingIdx] = normalized;
+              nextTombstones = withoutTombstone(
+                nextTombstones,
+                'calendarEvent',
+                normalized.id,
+              );
+              nextDirty = withDirtyMark(
+                nextDirty,
+                'calendarEvent',
+                normalized.id,
+                now,
+              );
+              updated += 1;
+            } else {
+              if (normalized.externalUid) {
+                uidIndex.set(normalized.externalUid, nextEvents.length);
+              }
+              nextEvents.push(normalized);
+              nextTombstones = withoutTombstone(
+                nextTombstones,
+                'calendarEvent',
+                normalized.id,
+              );
+              nextDirty = withDirtyMark(
+                nextDirty,
+                'calendarEvent',
+                normalized.id,
+                now,
+              );
+              added += 1;
+            }
+          }
+
+          if (added === 0 && updated === 0) {
+            return state;
+          }
+
+          return {
+            calendarEvents: sortCalendarEvents(nextEvents),
+            stateUpdatedAt: now,
+            tombstones: nextTombstones,
+            dirtyEntities: nextDirty,
+          };
+        });
+
+        return { added, updated, skipped };
+      },
+
       resetAllData: () => {
         const targetUserId = getActiveUserIdSync();
         clearActiveTimerMirror(targetUserId);
@@ -1733,6 +1958,7 @@ export async function importBackupForActiveUser(
   multiDayPlansCount: number;
   habitsCount: number;
   dDayGoalsCount: number;
+  calendarEventsCount: number;
 }> {
   const currentState = useAppStore.getState();
   const targetUserId = currentState.activeUserId || getActiveUserIdSync();
@@ -1772,5 +1998,6 @@ export async function importBackupForActiveUser(
     multiDayPlansCount: nextData.multiDayPlans.length,
     habitsCount: nextData.habits.length,
     dDayGoalsCount: nextData.dDayGoals.length,
+    calendarEventsCount: (nextData.calendarEvents ?? []).length,
   };
 }

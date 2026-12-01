@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ACTIVE_TIMER } from '../../store/useAppStore';
 import type {
+  CalendarEvent,
   Habit,
   MultiDayTaskPlan,
   StudySession,
@@ -10,6 +11,7 @@ import type {
 import {
   applyRemoteEnvelopesToCollections,
   buildSyncChangesFromCollections,
+  collectAllDirtyRefs,
   makeEntityKey,
   mergeHabitRecords,
   mergeSyncEntityEnvelopes,
@@ -28,6 +30,7 @@ function createEmptyCollections(): MergeableAppCollections {
     multiDayPlans: [],
     habits: [],
     dDayGoals: [],
+    calendarEvents: [],
     activeTimer: { ...DEFAULT_ACTIVE_TIMER },
     activeTimerUpdatedAt: 0,
     tombstones: {},
@@ -509,5 +512,68 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
       '2026-11-28': 3000,
       '2026-11-29': 4000,
     });
+  });
+
+  it('merges CalendarEvent envelopes via LWW, handles remote tombstones, and collects dirty refs', () => {
+    const base = createEmptyCollections();
+    const localEv: CalendarEvent = {
+      id: 'ev-1',
+      title: 'Chemistry Lecture',
+      startDate: '2026-12-03',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:00',
+      category: 'class',
+      updatedAt: 2000,
+    };
+    base.calendarEvents = [localEv];
+    const dirtyRefs = collectAllDirtyRefs(base, 2500);
+    expect(dirtyRefs['calendarEvent:ev-1']).toBeDefined();
+
+    const remote: SyncEntityEnvelope[] = [
+      {
+        entityType: 'calendarEvent',
+        entityId: 'ev-1',
+        updatedAt: 5000,
+        deletedAt: null,
+        data: {
+          ...localEv,
+          title: 'Organic Chemistry Lab',
+          location: 'Lab 4B',
+          updatedAt: 5000,
+        },
+      },
+      {
+        entityType: 'calendarEvent',
+        entityId: 'ev-2',
+        updatedAt: 4000,
+        deletedAt: null,
+        data: {
+          id: 'ev-2',
+          title: 'Midterm Review',
+          startDate: '2026-12-04',
+          allDay: true,
+          category: 'exam',
+          updatedAt: 4000,
+        },
+      },
+    ];
+
+    const afterPull = applyRemoteEnvelopesToCollections(base, remote);
+    expect(afterPull.calendarEvents).toHaveLength(2);
+    expect(afterPull.calendarEvents?.[0].title).toBe('Organic Chemistry Lab');
+    expect(afterPull.calendarEvents?.[0].location).toBe('Lab 4B');
+
+    const afterDelete = applyRemoteEnvelopesToCollections(afterPull, [
+      {
+        entityType: 'calendarEvent',
+        entityId: 'ev-2',
+        data: null,
+        updatedAt: 6000,
+        deletedAt: 6000,
+      },
+    ]);
+    expect(afterDelete.calendarEvents).toHaveLength(1);
+    expect(afterDelete.tombstones['calendarEvent:ev-2']?.deletedAt).toBe(6000);
   });
 });

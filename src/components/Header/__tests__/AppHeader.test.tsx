@@ -291,4 +291,140 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
       });
     }
   });
+
+  it('shows Google Calendar link/sync/disconnect controls in AccountSyncModal for cloud accounts and applies synced CalendarEvents', async () => {
+    vi.useRealTimers();
+    let connected = true;
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/auth/register') {
+        return new Response(
+          JSON.stringify({
+            user: {
+              id: 'usr_gcal',
+              username: 'gcalstudent',
+              displayName: 'Grace',
+              createdAt: 1000,
+              serverRevision: 0,
+            },
+          }),
+          { status: 201 },
+        );
+      }
+      if (url === '/api/sync') {
+        return new Response(
+          JSON.stringify({
+            serverRevision: 1,
+            serverTime: 2000,
+            acceptedCount: 0,
+            entities: [],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith('/api/sync/meta')) {
+        return new Response(null, { status: 304 });
+      }
+      if (url === '/api/google-calendar/status') {
+        return new Response(
+          JSON.stringify({
+            configured: true,
+            connected,
+            googleEmail: connected ? 'grace@gmail.com' : null,
+            calendarId: 'primary',
+            lastSyncedAt: connected ? 5000 : null,
+            lastSyncStatus: 'ok',
+            lastSyncError: null,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/google-calendar/sync') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            pushed: 1,
+            pulled: 1,
+            deleted: 0,
+            serverRevision: 2,
+            lastSyncedAt: 9000,
+            googleEmail: 'grace@gmail.com',
+            events: [
+              {
+                entityType: 'calendarEvent',
+                entityId: 'gcal-ev-9',
+                updatedAt: 8000,
+                deletedAt: null,
+                data: {
+                  id: 'gcal-ev-9',
+                  title: 'Organic Chemistry Lab',
+                  startDate: '2026-12-06',
+                  allDay: false,
+                  startTime: '13:00',
+                  endTime: '15:00',
+                  category: 'class',
+                  externalSource: 'google',
+                  googleEventId: 'ev-9',
+                  updatedAt: 8000,
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/google-calendar/disconnect') {
+        connected = false;
+        return new Response(
+          JSON.stringify({ ok: true, disconnected: true }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    render(<AppHeader />);
+    fireEvent.click(screen.getByTestId('account-sync-pill'));
+    expect(
+      screen.getByText(/Sign in to a Cloud account to connect and sync Google Calendar/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create Cloud' }));
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'gcalstudent' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'password123' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create Account & Sync' }),
+    );
+
+    expect(
+      await screen.findByText(/Connected as grace@gmail\.com/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sync Google Calendar' }),
+    );
+    await waitFor(() => {
+      expect(useAppStore.getState().calendarEvents).toHaveLength(1);
+    });
+    expect(useAppStore.getState().calendarEvents?.[0].title).toBe(
+      'Organic Chemistry Lab',
+    );
+    expect(
+      await screen.findByText(/Google Calendar synced \(1 uploaded, 1 updated\)\./i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(
+      await screen.findByRole('button', { name: 'Connect Google Calendar' }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/google-calendar/disconnect',
+      expect.anything(),
+    );
+  });
 });

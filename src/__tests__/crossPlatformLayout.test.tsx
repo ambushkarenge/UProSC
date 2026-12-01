@@ -396,7 +396,21 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           }),
         ).toBeInTheDocument();
 
-        // New Task / Multi-Day Composer Modal stays viewport-bounded and exposes Due Time + Reminder UI across all 8 profiles
+        // New Task / Multi-Day Composer + Add Event modals stay viewport-bounded across all 8 profiles
+        expect(
+          screen.getByRole('button', { name: 'Import Calendar' }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: 'Add Event' }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add Event' }));
+        const eventDialog = screen.getByRole('dialog', {
+          name: 'Add Calendar Event',
+        });
+        expect(eventDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        fireEvent.keyDown(window, { key: 'Escape' });
+
         fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
         const taskDialog = screen.getByRole('dialog', { name: 'New Task' });
         expect(taskDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
@@ -613,7 +627,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         unmount();
       }
       },
-      15_000,
+      30_000,
     );
   });
 });

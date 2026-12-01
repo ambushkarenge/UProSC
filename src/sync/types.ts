@@ -13,6 +13,8 @@ import type {
   UserSettingsData,
 } from '../types/domain';
 
+import type { CalendarEvent } from '../types/domain';
+
 export const SYNC_ENTITY_TYPES: readonly SyncEntityType[] = [
   'settings',
   'subject',
@@ -22,6 +24,7 @@ export const SYNC_ENTITY_TYPES: readonly SyncEntityType[] = [
   'habit',
   'dday',
   'activeTimer',
+  'calendarEvent',
 ] as const;
 
 export type SyncEntityPayload =
@@ -32,7 +35,8 @@ export type SyncEntityPayload =
   | MultiDayTaskPlan
   | Habit
   | DDayGoal
-  | ActiveTimerState;
+  | ActiveTimerState
+  | CalendarEvent;
 
 export interface SyncEntityEnvelope<TPayload = SyncEntityPayload> {
   entityType: SyncEntityType;
@@ -87,6 +91,7 @@ export interface MergeableAppCollections {
   multiDayPlans: MultiDayTaskPlan[];
   habits: Habit[];
   dDayGoals: DDayGoal[];
+  calendarEvents?: CalendarEvent[];
   activeTimer: ActiveTimerState;
   activeTimerUpdatedAt: number;
   tombstones: Record<string, SyncTombstone>;
@@ -112,4 +117,35 @@ export interface SyncStatusSnapshot {
   lastError: string | null;
   lastResultSummary: string | null;
   cooldownUntil: number;
+}
+
+export interface GoogleCalendarStatusDTO {
+  configured: boolean;
+  connected: boolean;
+  googleEmail: string | null;
+  calendarId: string;
+  lastSyncedAt: number | null;
+  lastSyncStatus: string;
+  lastSyncError: string | null;
+}
+
+export interface GoogleCalendarConnectDTO {
+  authUrl: string;
+  expiresAt: number;
+}
+
+export interface GoogleCalendarSyncResponseDTO {
+  ok: boolean;
+  pushed: number;
+  pulled: number;
+  deleted: number;
+  serverRevision: number;
+  lastSyncedAt: number;
+  googleEmail: string | null;
+  events: SyncEntityEnvelope<CalendarEvent>[];
+}
+
+export interface GoogleCalendarDisconnectDTO {
+  ok: boolean;
+  disconnected: boolean;
 }

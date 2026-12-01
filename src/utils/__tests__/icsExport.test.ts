@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DDayGoal, MultiDayTaskPlan, TodoTask } from '../../types/domain';
+import type {
+  CalendarEvent,
+  DDayGoal,
+  MultiDayTaskPlan,
+  TodoTask,
+} from '../../types/domain';
 import {
   downloadIcsFile,
   escapeIcsText,
@@ -161,5 +166,50 @@ describe('icsExport — RFC 5545 Calendar Export', () => {
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
     }
+  });
+
+  it('exports timed and all-day CalendarEvents with location, notes, and category metadata', () => {
+    const calendarEvents: CalendarEvent[] = [
+      {
+        id: 'ev-exam-1',
+        title: 'Algorithms Midterm',
+        startDate: '2026-12-08',
+        allDay: false,
+        startTime: '13:30',
+        endTime: '15:00',
+        category: 'exam',
+        location: 'Room 101',
+        notes: 'Closed book exam',
+        updatedAt: Date.UTC(2026, 10, 30, 12, 0, 0),
+      },
+      {
+        id: 'ev-club-2',
+        title: 'Robotics Workshop',
+        startDate: '2026-12-12',
+        endDate: '2026-12-13',
+        allDay: true,
+        category: 'meeting',
+        updatedAt: Date.UTC(2026, 10, 30, 12, 0, 0),
+      },
+    ];
+
+    const ics = generateTasksIcs({
+      tasks: [],
+      dDayGoals: [],
+      calendarEvents,
+      nowMs: Date.UTC(2026, 10, 30, 12, 0, 0),
+    });
+
+    expect(ics).toContain('UID:uprosc-event-ev-exam-1@uprosc.app');
+    expect(ics).toContain('DTSTART:20261208T133000');
+    expect(ics).toContain('DTEND:20261208T150000');
+    expect(ics).toContain('LOCATION:Room 101');
+    expect(ics).toContain('DESCRIPTION:Closed book exam');
+    expect(ics).toContain('CATEGORIES:UProSC,EXAM');
+
+    expect(ics).toContain('UID:uprosc-event-ev-club-2@uprosc.app');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261212');
+    expect(ics).toContain('DTEND;VALUE=DATE:20261214');
+    expect(ics).toContain('CATEGORIES:UProSC,MEETING');
   });
 });

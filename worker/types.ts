@@ -33,6 +33,53 @@ export interface AssetsFetcher {
 export interface WorkerEnv {
   DB: D1Database;
   ASSETS?: AssetsFetcher;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_REDIRECT_URI?: string;
+  GOOGLE_TOKEN_ENCRYPTION_KEY?: string;
+}
+
+export interface DbGoogleOAuthStateRow {
+  state: string;
+  user_id: string;
+  code_verifier: string;
+  redirect_after: string;
+  created_at: number;
+  expires_at: number;
+}
+
+export interface DbGoogleCalendarConnectionRow {
+  user_id: string;
+  google_email: string | null;
+  calendar_id: string;
+  encrypted_access_token: string;
+  encrypted_refresh_token: string | null;
+  token_expires_at: number | null;
+  sync_token: string | null;
+  last_synced_at: number | null;
+  last_sync_status: string;
+  last_sync_error: string | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface DbGoogleCalendarEventMapRow {
+  user_id: string;
+  entity_id: string;
+  google_event_id: string;
+  updated_at: number;
+}
+
+export function validateUserMatch(request: Request, authUserId: string): Response | null {
+  const requestedUserId = request.headers.get('X-UProSC-User-Id');
+  if (requestedUserId && requestedUserId !== authUserId) {
+    return errorResponse(
+      409,
+      'user_mismatch',
+      'Active session belongs to a different user. Please sign in again.',
+    );
+  }
+  return null;
 }
 
 export interface DbUserRow {

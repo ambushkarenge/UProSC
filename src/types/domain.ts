@@ -10,7 +10,29 @@ export type SyncEntityType =
   | 'multiDayPlan'
   | 'habit'
   | 'dday'
-  | 'activeTimer';
+  | 'activeTimer'
+  | 'calendarEvent';
+
+export type CalendarEventCategory = 'class' | 'exam' | 'meeting' | 'other';
+
+export type CalendarEventSource = 'uprosc' | 'ics' | 'google';
+
+export interface CalendarEvent extends SyncableRecord {
+  id: string;
+  title: string;
+  startDate: LogicalDate;
+  endDate?: LogicalDate;
+  allDay?: boolean;
+  startTime?: string; // 24-hour HH:mm
+  endTime?: string; // 24-hour HH:mm
+  category: CalendarEventCategory;
+  location?: string;
+  notes?: string;
+  externalSource?: CalendarEventSource;
+  externalUid?: string;
+  googleEventId?: string;
+  googleEtag?: string;
+}
 
 export interface SyncableRecord {
   updatedAt?: number; // epoch ms for per-entity last-write-wins merge

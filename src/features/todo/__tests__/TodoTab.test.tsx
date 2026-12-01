@@ -263,4 +263,83 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       vi.stubGlobal('Notification', origNotification);
     }
   });
+
+  it('adds, edits, imports, and deletes CalendarEvents while keeping Ring 2 task goal strictly isolated', async () => {
+    vi.useRealTimers();
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+
+    // Add a timed Class event via EventComposerModal
+    fireEvent.click(screen.getByRole('button', { name: 'Add Event' }));
+    const eventModal = screen.getByRole('dialog', {
+      name: 'Add Calendar Event',
+    });
+    fireEvent.click(within(eventModal).getByRole('button', { name: 'Exam' }));
+    fireEvent.change(within(eventModal).getByLabelText('Event Title'), {
+      target: { value: 'Biology Final Exam' },
+    });
+    fireEvent.change(within(eventModal).getByLabelText('Start Time'), {
+      target: { value: '09:30' },
+    });
+    fireEvent.change(within(eventModal).getByLabelText('End Time (Optional)'), {
+      target: { value: '11:30' },
+    });
+    fireEvent.change(within(eventModal).getByLabelText('Location (Optional)'), {
+      target: { value: 'Auditorium 1' },
+    });
+    fireEvent.click(within(eventModal).getByRole('button', { name: 'Add Event' }));
+
+    expect(screen.getByText('Biology Final Exam')).toBeInTheDocument();
+    expect(screen.getByText('Auditorium 1')).toBeInTheDocument();
+    // Ring 2 To-Do ratio remains untouched (0/0)!
+    expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+      'Tasks: 0/0 (0%)',
+    );
+
+    // Edit event title
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Edit event Biology Final Exam' }),
+    );
+    const editModal = screen.getByRole('dialog', {
+      name: 'Edit Calendar Event',
+    });
+    fireEvent.change(within(editModal).getByLabelText('Event Title'), {
+      target: { value: 'Biology Lab Final' },
+    });
+    fireEvent.click(within(editModal).getByRole('button', { name: 'Save Event' }));
+    expect(screen.getByText('Biology Lab Final')).toBeInTheDocument();
+
+    // Import an .ics calendar file cleanly
+    const icsPayload = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:ext-club@campus.edu',
+      'DTSTART:20261204T170000',
+      'DTEND:20261204T180000',
+      'SUMMARY:Robotics Club Meeting',
+      'LOCATION:Maker Space',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const file = new File([icsPayload], 'schedule.ics', {
+      type: 'text/calendar',
+    });
+    const fileInput = screen.getByLabelText('Import calendar file');
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    expect(
+      await screen.findByText(/Imported 1 new and 0 updated event/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Robotics Club Meeting')).toBeInTheDocument();
+    expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
+      'Tasks: 0/0 (0%)',
+    );
+
+    // Delete imported event
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete event Robotics Club Meeting' }),
+    );
+    expect(screen.queryByText('Robotics Club Meeting')).not.toBeInTheDocument();
+  });
 });

@@ -1,4 +1,5 @@
 import type {
+  CalendarEvent,
   DDayGoal,
   LogicalDate,
   MultiDayTaskPlan,
@@ -83,17 +84,32 @@ export function formatIcsDate(logicalDate: LogicalDate): string {
 function formatIcsTimedBounds(
   logicalDate: LogicalDate,
   scheduledTime: string,
+  options: {
+    durationMinutes?: number;
+    explicitEndDate?: LogicalDate;
+    explicitEndTime?: string;
+  } = {},
 ): { start: string; end: string } {
   const [hourStr, minStr] = scheduledTime.trim().split(':');
   const startHour = Number(hourStr);
   const startMinute = Number(minStr);
   const start = `${formatIcsDate(logicalDate)}T${pad2(startHour)}${pad2(startMinute)}00`;
 
-  const totalEndMinutes = startHour * 60 + startMinute + 30;
+  if (options.explicitEndTime && isValidScheduledTime(options.explicitEndTime)) {
+    const [endHStr, endMStr] = options.explicitEndTime.trim().split(':');
+    const resolvedEndDate =
+      options.explicitEndDate && options.explicitEndDate >= logicalDate
+        ? options.explicitEndDate
+        : logicalDate;
+    const end = `${formatIcsDate(resolvedEndDate)}T${pad2(Number(endHStr))}${pad2(Number(endMStr))}00`;
+    return { start, end };
+  }
+
+  const durationMinutes = options.durationMinutes ?? 30;
+  const totalEndMinutes = startHour * 60 + startMinute + durationMinutes;
+  const dayOverflow = Math.floor(totalEndMinutes / (24 * 60));
   const endDate =
-    totalEndMinutes >= 24 * 60
-      ? addDaysToLogicalDate(logicalDate, 1)
-      : logicalDate;
+    dayOverflow > 0 ? addDaysToLogicalDate(logicalDate, dayOverflow) : logicalDate;
   const endMinuteOfDay = totalEndMinutes % (24 * 60);
   const endHour = Math.floor(endMinuteOfDay / 60);
   const endMinute = endMinuteOfDay % 60;
@@ -211,9 +227,75 @@ export function buildDDayVEventLines(
   ];
 }
 
+export function buildCalendarEventVEventLines(
+  event: CalendarEvent,
+  options: { nowMs?: number } = {},
+): string[] {
+  const nowMs = options.nowMs ?? Date.now();
+  const dtStamp = formatIcsUtcTimestamp(event.updatedAt ?? nowMs);
+  const effectiveEndDate =
+    event.endDate && event.endDate >= event.startDate
+      ? event.endDate
+      : event.startDate;
+
+  const safeExternalUid =
+    event.externalUid &&
+    !event.externalUid.startsWith('google:') &&
+    event.externalUid.includes('@') &&
+    !/[\r\n]/.test(event.externalUid)
+      ? event.externalUid
+      : `uprosc-event-${event.id}@uprosc.app`;
+
+  const lines: string[] = [
+    'BEGIN:VEVENT',
+    `UID:${safeExternalUid}`,
+    `DTSTAMP:${dtStamp}`,
+  ];
+
+  const hasValidTime =
+    !event.allDay &&
+    Boolean(event.startTime?.trim()) &&
+    isValidScheduledTime(event.startTime);
+
+  if (hasValidTime && event.startTime) {
+    const { start, end } = formatIcsTimedBounds(
+      event.startDate,
+      event.startTime,
+      {
+        durationMinutes: 60,
+        explicitEndDate: effectiveEndDate,
+        explicitEndTime: event.endTime,
+      },
+    );
+    lines.push(`DTSTART:${start}`);
+    lines.push(`DTEND:${end}`);
+  } else {
+    const startDate = formatIcsDate(event.startDate);
+    const exclusiveEndDate = formatIcsDate(
+      addDaysToLogicalDate(effectiveEndDate, 1),
+    );
+    lines.push(`DTSTART;VALUE=DATE:${startDate}`);
+    lines.push(`DTEND;VALUE=DATE:${exclusiveEndDate}`);
+  }
+
+  lines.push(`SUMMARY:${escapeIcsText(event.title)}`);
+  if (event.location?.trim()) {
+    lines.push(`LOCATION:${escapeIcsText(event.location.trim())}`);
+  }
+  if (event.notes?.trim()) {
+    lines.push(`DESCRIPTION:${escapeIcsText(event.notes.trim())}`);
+  }
+  lines.push('STATUS:CONFIRMED');
+  lines.push(`CATEGORIES:UProSC,${event.category.toUpperCase()}`);
+  lines.push('END:VEVENT');
+
+  return lines;
+}
+
 export interface GenerateTasksIcsInput {
   tasks: readonly TodoTask[];
   dDayGoals?: readonly DDayGoal[];
+  calendarEvents?: readonly CalendarEvent[];
   multiDayPlans?: readonly MultiDayTaskPlan[];
   includeCompleted?: boolean;
   includeDDayGoals?: boolean;
@@ -228,6 +310,7 @@ export interface GenerateTasksIcsInput {
 export function generateTasksIcs({
   tasks,
   dDayGoals = [],
+  calendarEvents = [],
   multiDayPlans = [],
   includeCompleted = true,
   includeDDayGoals = true,
@@ -259,6 +342,10 @@ export function generateTasksIcs({
     for (const goal of dDayGoals) {
       lines.push(...buildDDayVEventLines(goal, { nowMs }));
     }
+  }
+
+  for (const event of calendarEvents) {
+    lines.push(...buildCalendarEventVEventLines(event, { nowMs }));
   }
 
   lines.push('END:VCALENDAR');

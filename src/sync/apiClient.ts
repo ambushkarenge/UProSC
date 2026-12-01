@@ -1,5 +1,9 @@
 import type {
   AuthResponseDTO,
+  GoogleCalendarConnectDTO,
+  GoogleCalendarDisconnectDTO,
+  GoogleCalendarStatusDTO,
+  GoogleCalendarSyncResponseDTO,
   SyncEntityEnvelope,
   SyncMetaResponseDTO,
   SyncPushPullResponseDTO,
@@ -147,6 +151,75 @@ export function createSyncApiClient(fetchImpl: FetchLike = (...args) => fetch(..
           changes: input.changes,
         }),
       });
+    },
+
+    getGoogleCalendarStatus(userId: string): Promise<GoogleCalendarStatusDTO> {
+      return requestJson<GoogleCalendarStatusDTO>(
+        fetchImpl,
+        '/api/google-calendar/status',
+        {
+          method: 'GET',
+          headers: {
+            'X-UProSC-User-Id': userId,
+          },
+        },
+      );
+    },
+
+    connectGoogleCalendar(input: {
+      userId: string;
+      redirectAfter?: string;
+    }): Promise<GoogleCalendarConnectDTO> {
+      return requestJson<GoogleCalendarConnectDTO>(
+        fetchImpl,
+        '/api/google-calendar/connect',
+        {
+          method: 'POST',
+          headers: {
+            'X-UProSC-User-Id': input.userId,
+          },
+          body: JSON.stringify({
+            redirectAfter: input.redirectAfter ?? '/',
+          }),
+        },
+      );
+    },
+
+    syncGoogleCalendar(input: {
+      userId: string;
+      tzOffsetMinutes?: number;
+      timeZone?: string;
+    }): Promise<GoogleCalendarSyncResponseDTO> {
+      return requestJson<GoogleCalendarSyncResponseDTO>(
+        fetchImpl,
+        '/api/google-calendar/sync',
+        {
+          method: 'POST',
+          headers: {
+            'X-UProSC-User-Id': input.userId,
+          },
+          body: JSON.stringify({
+            tzOffsetMinutes: input.tzOffsetMinutes,
+            timeZone: input.timeZone,
+          }),
+        },
+      );
+    },
+
+    disconnectGoogleCalendar(
+      userId: string,
+    ): Promise<GoogleCalendarDisconnectDTO> {
+      return requestJson<GoogleCalendarDisconnectDTO>(
+        fetchImpl,
+        '/api/google-calendar/disconnect',
+        {
+          method: 'POST',
+          headers: {
+            'X-UProSC-User-Id': userId,
+          },
+          body: JSON.stringify({}),
+        },
+      );
     },
   };
 }
