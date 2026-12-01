@@ -248,9 +248,9 @@ Per the user's learning cadence, each sub-phase (`7A` through `7H`) requires a *
 - **Goal:** Move Focus Sounds directly onto `TimerTab` as an icon-first Headphones toggle, de-duplicate wrapping subject pills into a single-row horizontal scrollable strip, protect `Discard` (elapsed `>= 10s`) with inline confirmation + Undo toast on both `TimerTab` and `FullScreenClock`, and move subject secondary actions into a `44×44px` `⋯` menu with Delete confirmation.
 - **Files:** `[NEW]` `src/features/timer/TimerTransportControls.tsx`, `[MODIFY]` `src/hooks/useTimestampTimer.ts`, `src/features/timer/TimerTab.tsx`, `src/features/timer/FullScreenClock.tsx`, `src/features/timer/SubjectManager.tsx`.
 
-#### Phase 7D: Task Due-Time Reminders, Browser/SW Notifications, In-App Alarms & Calendar Alarms
+#### Phase 7D (Complete): Task Due-Time Reminders, Browser/SW Notifications, In-App Alarms & Calendar Alarms
 - **Goal:** Replace optional task time with working due-time reminders (`reminderMinutesBefore`) firing deduplicated in-app alert banners + chime alerts + Browser/Service Worker notifications and calendar file alarms (`.ics` `VALARM` under the hood, student-friendly UI labels).
-- **Files:** `[NEW]` `src/utils/reminders.ts`, `src/hooks/useReminderScheduler.ts`, `[MODIFY]` `src/types/domain.ts`, `src/store/useAppStore.ts`, `src/sync/merge.ts`, `worker/sync.ts`, `src/features/todo/TaskComposerModal.tsx`, `src/App.tsx`, `src/utils/icsExport.ts`.
+- **Files:** `[NEW]` `src/utils/reminders.ts`, `src/hooks/useReminderScheduler.ts`, `[MODIFY]` `src/types/domain.ts`, `src/utils/taskSplit.ts`, `src/store/useAppStore.ts`, `src/sync/merge.ts`, `worker/sync.ts`, `src/subapps/backup-sync/backupUtils.ts`, `src/features/todo/TaskComposerModal.tsx`, `src/features/todo/TodoTab.tsx`, `src/App.tsx`, `src/utils/icsExport.ts`.
 
 #### Phase 7E: Scheduled Calendar Events (`CalendarEvent`), Google Cloud OAuth 2.0 Two-Way Sync & Calendar Import/Export
 - **Goal:** Support timed classes, exams, and club meetings (`CalendarEvent` synced per user via D1, isolated from To-Do Ring task counts), **two-way Google Calendar sync via Google Cloud OAuth 2.0** (Cloudflare Worker `/api/google-calendar/*` + encrypted refresh tokens & incremental `sync_token` in D1), and calendar file Import/Export (**Export Calendar** / **Import Calendar** labels in UI).

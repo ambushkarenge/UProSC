@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarRange, Check, ListPlus, Sparkles, X } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  CalendarRange,
+  Check,
+  Clock,
+  ListPlus,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { ModalDialog } from '../../components/ModalDialog';
 import { useAppStore } from '../../store/useAppStore';
 import type {
@@ -14,6 +23,10 @@ import {
   parseLogicalDate,
 } from '../../utils/date';
 import { parseNumericDraft } from '../../utils/numberInput';
+import {
+  REMINDER_OFFSET_OPTIONS,
+  normalizeReminderMinutesBefore,
+} from '../../utils/reminders';
 import {
   formatMultiDaySplitPreview,
   getInclusiveDayRange,
@@ -87,6 +100,15 @@ export function TaskComposerModal({
   const [unitsDraft, setUnitsDraft] = useState('');
   const [unitLabel, setUnitLabel] = useState('pages');
   const [scheduledTime, setScheduledTime] = useState('');
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(null);
+  const [reminderTouched, setReminderTouched] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() =>
+    typeof window !== 'undefined' && typeof Notification !== 'undefined'
+      ? Notification.permission
+      : 'unsupported',
+  );
 
   const [titleError, setTitleError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -104,6 +126,12 @@ export function TaskComposerModal({
     setDateError(null);
     setUnitsError(null);
     setTimeError(null);
+    setReminderTouched(false);
+    setNotificationPermission(
+      typeof window !== 'undefined' && typeof Notification !== 'undefined'
+        ? Notification.permission
+        : 'unsupported',
+    );
 
     if (editingTask) {
       setKind('single');
@@ -117,14 +145,25 @@ export function TaskComposerModal({
       );
       setUnitLabel(editingTask.unitLabel ?? 'pages');
       setScheduledTime(editingTask.scheduledTime ?? '');
+      const normalizedReminder = normalizeReminderMinutesBefore(
+        editingTask.reminderMinutesBefore,
+        editingTask.scheduledTime,
+      );
+      setReminderMinutes(
+        normalizedReminder !== undefined ? normalizedReminder : null,
+      );
       return;
     }
 
     if (editingPlan) {
-      const existingLinkedTime =
-        tasks.find(
-          (t) => t.parentMultiDayId === editingPlan.id && t.scheduledTime,
-        )?.scheduledTime ?? '';
+      const linkedWithTime = tasks.find(
+        (t) => t.parentMultiDayId === editingPlan.id && t.scheduledTime,
+      );
+      const existingLinkedTime = linkedWithTime?.scheduledTime ?? '';
+      const existingLinkedReminder = normalizeReminderMinutesBefore(
+        linkedWithTime?.reminderMinutesBefore,
+        existingLinkedTime,
+      );
       setKind('multi');
       setTitle(editingPlan.title);
       setPriority(editingPlan.priority);
@@ -138,6 +177,9 @@ export function TaskComposerModal({
       );
       setUnitLabel(editingPlan.unitLabel ?? 'pages');
       setScheduledTime(existingLinkedTime);
+      setReminderMinutes(
+        existingLinkedReminder !== undefined ? existingLinkedReminder : null,
+      );
       return;
     }
 
@@ -151,7 +193,42 @@ export function TaskComposerModal({
     setUnitsDraft('');
     setUnitLabel('pages');
     setScheduledTime('');
+    setReminderMinutes(null);
   }, [isOpen, editingTask, editingPlan, initialMode, defaultDate, tasks]);
+
+  const handleScheduledTimeChange = (nextValue: string) => {
+    setScheduledTime(nextValue);
+    if (timeError) setTimeError(null);
+    const trimmed = nextValue.trim();
+    if (!trimmed) {
+      setReminderMinutes(null);
+      return;
+    }
+    if (
+      !isEditing &&
+      !reminderTouched &&
+      reminderMinutes === null &&
+      isValidScheduledTime(trimmed)
+    ) {
+      setReminderMinutes(10);
+    }
+  };
+
+  const handleRequestNotifications = async () => {
+    if (
+      typeof window === 'undefined' ||
+      typeof Notification === 'undefined' ||
+      typeof Notification.requestPermission !== 'function'
+    ) {
+      return;
+    }
+    try {
+      const next = await Notification.requestPermission();
+      setNotificationPermission(next);
+    } catch {
+      // Ignore permission rejection/failures
+    }
+  };
 
   const validateOptionalUnits = (
     draft: string,
@@ -194,6 +271,10 @@ export function TaskComposerModal({
     setTitleError(trimmedTitle ? null : 'Enter a task title.');
     setUnitsError(unitsCheck.ok ? null : unitsCheck.error);
     setTimeError(timeValid ? null : 'Enter a valid time (e.g. 14:30).');
+    const resolvedReminder =
+      timeValid && trimmedTime
+        ? normalizeReminderMinutesBefore(reminderMinutes, trimmedTime)
+        : undefined;
 
     if (kind === 'single') {
       let validDue = false;
@@ -217,6 +298,7 @@ export function TaskComposerModal({
           unitTarget: unitsCheck.value,
           unitLabel: unitsCheck.value !== undefined ? unitLabel : undefined,
           scheduledTime: trimmedTime || undefined,
+          reminderMinutesBefore: resolvedReminder,
         });
         onSaved?.(`Updated "${trimmedTitle}".`, dueDate);
       } else {
@@ -230,6 +312,9 @@ export function TaskComposerModal({
               ? unitLabel.trim() || 'units'
               : undefined,
           scheduledTime: trimmedTime || undefined,
+          ...(resolvedReminder !== undefined
+            ? { reminderMinutesBefore: resolvedReminder }
+            : {}),
         });
         onSaved?.(
           `Added "${trimmedTitle}" for ${formatLogicalDateShort(dueDate)}.`,
@@ -267,6 +352,7 @@ export function TaskComposerModal({
       totalUnits: unitsCheck.value,
       unitLabel: unitsCheck.value !== undefined ? unitLabel : undefined,
       scheduledTime: trimmedTime || undefined,
+      reminderMinutesBefore: resolvedReminder,
     };
 
     if (editingPlan) {
@@ -446,16 +532,14 @@ export function TaskComposerModal({
             </label>
 
             <label className="block">
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Time (optional)
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <Clock className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                Due Time (optional)
               </span>
               <input
                 type="time"
                 value={scheduledTime}
-                onChange={(e) => {
-                  setScheduledTime(e.target.value);
-                  if (timeError) setTimeError(null);
-                }}
+                onChange={(e) => handleScheduledTimeChange(e.target.value)}
                 aria-invalid={Boolean(timeError)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
@@ -585,20 +669,98 @@ export function TaskComposerModal({
 
           {kind === 'multi' && (
             <label className="block">
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Time (optional)
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <Clock className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                Due Time (optional)
               </span>
               <input
                 type="time"
                 value={scheduledTime}
-                onChange={(e) => {
-                  setScheduledTime(e.target.value);
-                  if (timeError) setTimeError(null);
-                }}
+                onChange={(e) => handleScheduledTimeChange(e.target.value)}
                 aria-invalid={Boolean(timeError)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </label>
+          )}
+        </div>
+
+        {/* Due-Time Reminder Selector */}
+        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/75 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <Bell className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+              Reminder
+            </span>
+            {scheduledTime.trim() && isValidScheduledTime(scheduledTime) ? (
+              notificationPermission === 'default' && reminderMinutes !== null ? (
+                <button
+                  type="button"
+                  onClick={() => void handleRequestNotifications()}
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-500/25 dark:text-sky-300"
+                >
+                  <BellRing className="h-3 w-3" aria-hidden="true" />
+                  Enable device alerts
+                </button>
+              ) : notificationPermission === 'granted' && reminderMinutes !== null ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  Device alerts on
+                </span>
+              ) : notificationPermission === 'denied' && reminderMinutes !== null ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                  Alerts off in settings
+                </span>
+              ) : null
+            ) : (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Pick a due time to get alerted
+              </span>
+            )}
+          </div>
+
+          {scheduledTime.trim() && isValidScheduledTime(scheduledTime) && (
+            <div
+              role="group"
+              aria-label="Reminder timing"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              <button
+                type="button"
+                aria-pressed={reminderMinutes === null}
+                onClick={() => {
+                  setReminderTouched(true);
+                  setReminderMinutes(null);
+                }}
+                className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
+                  reminderMinutes === null
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                Off
+              </button>
+              {REMINDER_OFFSET_OPTIONS.map((option) => {
+                const selected = reminderMinutes === option.minutes;
+                return (
+                  <button
+                    key={option.minutes}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={option.label}
+                    onClick={() => {
+                      setReminderTouched(true);
+                      setReminderMinutes(option.minutes);
+                    }}
+                    className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
+                      selected
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {option.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
 

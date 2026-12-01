@@ -22,6 +22,7 @@ import type {
   UserProfile,
   UserSettingsData,
 } from '../../types/domain';
+import { applyNormalizedTaskSchedule } from '../../utils/reminders';
 import { normalizeThemePreference } from '../../utils/theme';
 
 export const BACKUP_FORMAT = 'uprosc-user-backup' as const;
@@ -316,7 +317,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
     .map((t) => {
       const priority: TaskPriority =
         t.priority === 'high' || t.priority === 'low' ? t.priority : 'medium';
-      return {
+      return applyNormalizedTaskSchedule<TodoTask>({
         ...t,
         completed: Boolean(t.completed),
         priority,
@@ -324,7 +325,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
           typeof t.updatedAt === 'number' && Number.isFinite(t.updatedAt)
             ? t.updatedAt
             : exportedAt,
-      };
+      });
     });
 
   const multiDayPlans: MultiDayTaskPlan[] = Array.isArray(data.multiDayPlans)

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
@@ -202,6 +203,8 @@ beforeEach(() => {
 afterEach(() => {
   ambientAudioEngine.resetForTests();
   syncEngine.resetInternalStateForTests();
+  localStorage.clear();
+  useAppStore.getState().resetAllData();
   cleanup();
   vi.useRealTimers();
   Object.defineProperty(window, 'innerWidth', {
@@ -233,8 +236,10 @@ afterEach(() => {
 
 describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
   describe.each(PLATFORM_PROFILES)('$name ($width x $height)', (profile) => {
-    it('renders strict 3-tab shell, safe-area guards, and landscape compact rules in light & dark themes', async () => {
-      for (const scheme of ['light', 'dark'] as const) {
+    it(
+      'renders strict 3-tab shell, safe-area guards, and landscape compact rules in light & dark themes',
+      async () => {
+        for (const scheme of ['light', 'dark'] as const) {
         useAppStore.getState().resetAllData();
         applyEnvironment(profile, scheme);
         expect(
@@ -391,10 +396,14 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           }),
         ).toBeInTheDocument();
 
-        // New Task / Multi-Day Composer Modal stays viewport-bounded across all 8 profiles
+        // New Task / Multi-Day Composer Modal stays viewport-bounded and exposes Due Time + Reminder UI across all 8 profiles
         fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
         const taskDialog = screen.getByRole('dialog', { name: 'New Task' });
         expect(taskDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
+        expect(
+          within(taskDialog).getByLabelText('Due Time (optional)'),
+        ).toBeInTheDocument();
+        expect(within(taskDialog).getByText('Reminder')).toBeInTheDocument();
         fireEvent.keyDown(window, { key: 'Escape' });
 
         // Quick-add task, toggle complete -> Tasks goal updates, and Calendar collapses/expands cleanly
@@ -603,6 +612,8 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
 
         unmount();
       }
-    });
+      },
+      15_000,
+    );
   });
 });

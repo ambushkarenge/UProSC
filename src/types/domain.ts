@@ -83,7 +83,8 @@ export interface TodoTask extends SyncableRecord {
   sliceTotal?: number; // e.g., 10
   unitTarget?: number; // e.g., 20 (pages)
   unitLabel?: string; // e.g., "pages"
-  scheduledTime?: string; // "HH:mm" optional for .ics export
+  scheduledTime?: string; // "HH:mm" optional local due time
+  reminderMinutesBefore?: number; // 0 = at time, > 0 = minutes before due time
 }
 
 export interface MultiDayTaskPlan extends SyncableRecord {

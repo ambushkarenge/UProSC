@@ -185,4 +185,82 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       URL.revokeObjectURL = origRevoke;
     }
   });
+
+  it('schedules task due-time reminders, fires deduplicated in-app alert banner + chime, and allows 1-tap completion', async () => {
+    const origNotification = globalThis.Notification;
+    const requestPermission = vi.fn(async () => 'granted' as NotificationPermission);
+    const notifCtor = vi.fn();
+    Object.defineProperty(notifCtor, 'permission', {
+      configurable: true,
+      writable: true,
+      value: 'default',
+    });
+    Object.defineProperty(notifCtor, 'requestPermission', {
+      configurable: true,
+      value: requestPermission,
+    });
+    vi.stubGlobal('Notification', notifCtor);
+
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+
+      // Open New Task composer and schedule a reminder for 2026-11-30 at 04:00 AM (30m from 03:30 AM)
+      fireEvent.click(screen.getByRole('button', { name: 'New Task' }));
+      const modal = screen.getByRole('dialog', { name: 'New Task' });
+
+      fireEvent.change(within(modal).getByLabelText('Task Title'), {
+        target: { value: 'Biology Formula Flashcards' },
+      });
+      fireEvent.change(within(modal).getByLabelText('Due Date'), {
+        target: { value: '2026-11-30' },
+      });
+      fireEvent.change(within(modal).getByLabelText('Due Time (optional)'), {
+        target: { value: '04:00' },
+      });
+
+      // Smart default sets 10m reminder; click Enable device alerts and pick 15 min before (triggers at 03:45)
+      fireEvent.click(
+        within(modal).getByRole('button', { name: 'Enable device alerts' }),
+      );
+      fireEvent.click(
+        within(modal).getByRole('button', { name: '15 min before' }),
+      );
+      fireEvent.click(within(modal).getByRole('button', { name: 'Add Task' }));
+
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+      const created = useAppStore.getState().tasks[0];
+      expect(created.scheduledTime).toBe('04:00');
+      expect(created.reminderMinutesBefore).toBe(15);
+      expect(
+        screen.getByTestId(`task-reminder-pill-${created.id}`),
+      ).toHaveTextContent('15m before');
+
+      // Advance 15m -> 03:45 triggers the reminder banner!
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+      const banner = screen.getByTestId(`task-reminder-banner-${created.id}`);
+      expect(banner).toBeInTheDocument();
+      expect(banner).toHaveTextContent('Biology Formula Flashcards');
+      expect(banner).toHaveTextContent('15 min before');
+
+      // Advancing further does NOT duplicate the reminder banner
+      await vi.advanceTimersByTimeAsync(60 * 1000);
+      expect(
+        screen.getAllByTestId(`task-reminder-banner-${created.id}`),
+      ).toHaveLength(1);
+
+      // 1-tap Done completes the task and clears the banner
+      fireEvent.click(
+        within(banner).getByRole('button', {
+          name: 'Complete "Biology Formula Flashcards"',
+        }),
+      );
+      expect(useAppStore.getState().tasks[0].completed).toBe(true);
+      expect(
+        screen.queryByTestId(`task-reminder-banner-${created.id}`),
+      ).not.toBeInTheDocument();
+    } finally {
+      vi.stubGlobal('Notification', origNotification);
+    }
+  });
 });

@@ -6,6 +6,7 @@ import type {
   TodoTask,
 } from '../types/domain';
 import { addDaysToLogicalDate, parseLogicalDate } from './date';
+import { normalizeReminderMinutesBefore } from './reminders';
 import { formatTaskSliceSummary, isValidScheduledTime } from './taskSplit';
 
 const ICS_PRIORITY_MAP: Record<TaskPriority, number> = {
@@ -101,6 +102,13 @@ function formatIcsTimedBounds(
   return { start, end };
 }
 
+function formatIcsAlarmTrigger(offsetMinutes: number): string {
+  if (offsetMinutes <= 0) {
+    return 'TRIGGER:PT0S';
+  }
+  return `TRIGGER:-PT${offsetMinutes}M`;
+}
+
 export function buildTaskVEventLines(
   task: TodoTask,
   options: { nowMs?: number; planTitle?: string } = {},
@@ -155,6 +163,19 @@ export function buildTaskVEventLines(
   lines.push(`PRIORITY:${ICS_PRIORITY_MAP[task.priority]}`);
   lines.push(`STATUS:${task.completed ? 'COMPLETED' : 'CONFIRMED'}`);
   lines.push(`CATEGORIES:UProSC,${task.priority.toUpperCase()}`);
+
+  const reminderOffset = normalizeReminderMinutesBefore(
+    task.reminderMinutesBefore,
+    task.scheduledTime,
+  );
+  if (hasValidTime && reminderOffset !== undefined) {
+    lines.push('BEGIN:VALARM');
+    lines.push('ACTION:DISPLAY');
+    lines.push(`DESCRIPTION:${escapeIcsText(`Reminder: ${rawSummary}`)}`);
+    lines.push(formatIcsAlarmTrigger(reminderOffset));
+    lines.push('END:VALARM');
+  }
+
   lines.push('END:VEVENT');
 
   return lines;

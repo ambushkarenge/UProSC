@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   CalendarRange,
   Check,
   CheckSquare,
@@ -23,6 +24,7 @@ import {
   getLogicalStudyDate,
 } from '../../utils/date';
 import { downloadIcsFile, generateTasksIcs } from '../../utils/icsExport';
+import { formatReminderOffsetLabel } from '../../utils/reminders';
 import { calculateDailyProductivity } from '../../utils/score';
 import {
   formatTaskSliceSummary,
@@ -588,6 +590,20 @@ export function TodoTab() {
                                 {task.scheduledTime}
                               </span>
                             )}
+
+                            {task.scheduledTime &&
+                              task.reminderMinutesBefore !== undefined && (
+                                <span
+                                  data-testid={`task-reminder-pill-${task.id}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                                >
+                                  <Bell className="h-2.5 w-2.5" aria-hidden="true" />
+                                  {formatReminderOffsetLabel(
+                                    task.reminderMinutesBefore,
+                                    true,
+                                  )}
+                                </span>
+                              )}
                           </div>
                         </div>
                       </div>

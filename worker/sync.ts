@@ -4,6 +4,7 @@ import {
   mergeSyncEntityEnvelopes,
 } from '../src/sync/merge';
 import type { SyncEntityEnvelope } from '../src/sync/types';
+import { applyNormalizedTaskSchedule } from '../src/utils/reminders';
 import { normalizeThemePreference } from '../src/utils/theme';
 import { authenticateRequest } from './auth';
 import {
@@ -106,6 +107,18 @@ function sanitizeIncomingEnvelope(
       targetStudyHours: safeHours,
       isMain: Boolean(rawGoal.isMain),
     } as SyncEntityEnvelope['data'];
+  }
+
+  if (!isDeleted && candidate.entityType === 'task' && normalizedData && typeof normalizedData === 'object') {
+    const rawTask = normalizedData as unknown as {
+      scheduledTime?: string;
+      reminderMinutesBefore?: number;
+    };
+    normalizedData = applyNormalizedTaskSchedule(
+      rawTask,
+      typeof rawTask.scheduledTime === 'string' ? rawTask.scheduledTime : undefined,
+      rawTask.reminderMinutesBefore,
+    ) as unknown as SyncEntityEnvelope['data'];
   }
 
   return {

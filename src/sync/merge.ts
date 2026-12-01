@@ -10,6 +10,7 @@ import type {
   TodoTask,
   UserSettingsData,
 } from '../types/domain';
+import { applyNormalizedTaskSchedule } from '../utils/reminders';
 import { normalizeThemePreference } from '../utils/theme';
 import type {
   MergeableAppCollections,
@@ -590,10 +591,13 @@ export function applyRemoteEnvelopesToCollections(
         next.tasks =
           deleted || !merged.data
             ? removeById(next.tasks, remote.entityId)
-            : upsertById(next.tasks, {
-                ...(merged.data as TodoTask),
-                updatedAt: merged.updatedAt,
-              });
+            : upsertById(
+                next.tasks,
+                applyNormalizedTaskSchedule({
+                  ...(merged.data as TodoTask),
+                  updatedAt: merged.updatedAt,
+                }),
+              );
         break;
       }
       case 'multiDayPlan': {

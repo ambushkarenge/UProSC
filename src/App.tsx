@@ -1,14 +1,16 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { CheckSquare, Flame, Timer } from 'lucide-react';
+import { BellRing, Check, CheckSquare, Flame, Timer, X } from 'lucide-react';
 import { AppHeader } from './components/Header/AppHeader';
 import { HabitsTab } from './features/habits/HabitsTab';
 import { TimerTab } from './features/timer/TimerTab';
 import { TodoTab } from './features/todo/TodoTab';
+import { useReminderScheduler } from './hooks/useReminderScheduler';
 import { useThemeSync } from './hooks/useThemeSync';
 import {
   initializeAppPersistence,
   teardownAppPersistence,
 } from './sync/syncEngine';
+import { formatReminderOffsetLabel } from './utils/reminders';
 
 export type CoreTabId = 'timer' | 'todo' | 'habits';
 
@@ -31,6 +33,8 @@ const CORE_TABS: readonly CoreTabDefinition[] = [
 export function App() {
   const [activeTab, setActiveTab] = useState<CoreTabId>('timer');
   useThemeSync();
+  const { activeReminders, dismissReminder, completeReminderTask } =
+    useReminderScheduler();
 
   useEffect(() => {
     void initializeAppPersistence();
@@ -82,6 +86,60 @@ export function App() {
 
       {/* Main Content Workspace */}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pr-[max(1rem,env(safe-area-inset-right))] pb-28 pl-[max(1rem,env(safe-area-inset-left))] md:pb-12 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2.5 [@media(orientation:landscape)_and_(max-height:500px)]:pb-16 [@media(orientation:landscape)_and_(max-height:500px)]:md:pb-6">
+        {activeReminders.length > 0 && (
+          <div
+            aria-label="Task due-time reminders"
+            className="mb-3 space-y-2"
+          >
+            {activeReminders.map((reminder) => (
+              <div
+                key={reminder.dedupeKey}
+                role="status"
+                data-testid={`task-reminder-banner-${reminder.task.id}`}
+                className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-300/90 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 shadow-xs dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                    <BellRing
+                      className="h-4 w-4 animate-pulse"
+                      aria-hidden={true}
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900 dark:text-white">
+                      {reminder.task.title}
+                    </p>
+                    <p className="truncate text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                      {reminder.task.scheduledTime} ·{' '}
+                      {formatReminderOffsetLabel(reminder.offsetMinutes)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => completeReminderTask(reminder)}
+                    aria-label={`Complete "${reminder.task.title}"`}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden={true} />
+                    Done
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => dismissReminder(reminder.dedupeKey)}
+                    aria-label={`Dismiss reminder for "${reminder.task.title}"`}
+                    className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-amber-200 bg-white/80 p-1.5 text-amber-800 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900"
+                  >
+                    <X className="h-4 w-4" aria-hidden={true} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {activeTab === 'timer' ? (
           <section
             id="panel-timer"

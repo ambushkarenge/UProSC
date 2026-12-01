@@ -9,6 +9,7 @@ import {
   formatLogicalDateShort,
   parseLogicalDate,
 } from './date';
+import { normalizeReminderMinutesBefore } from './reminders';
 
 /** Upper bound on multi-day plan span to keep per-day slice storage & sync batches bounded. */
 export const MAX_MULTI_DAY_SPAN_DAYS = 365;
@@ -106,6 +107,7 @@ export interface MultiDayPlanDraftInput {
   totalUnits?: number;
   unitLabel?: string;
   scheduledTime?: string;
+  reminderMinutesBefore?: number;
 }
 
 export interface BuildMultiDayPlanOptions {
@@ -136,6 +138,10 @@ export function buildMultiDayPlanAndTasks(
     throw new Error('Scheduled time must use HH:mm (24-hour) format.');
   }
   const scheduledTime = rawTime ? rawTime : undefined;
+  const reminderMinutesBefore = normalizeReminderMinutesBefore(
+    input.reminderMinutesBefore,
+    scheduledTime,
+  );
 
   const hasUnits =
     typeof input.totalUnits === 'number' &&
@@ -194,6 +200,7 @@ export function buildMultiDayPlanAndTasks(
         ? { unitLabel: normalizedUnitLabel }
         : {}),
       ...(scheduledTime !== undefined ? { scheduledTime } : {}),
+      ...(reminderMinutesBefore !== undefined ? { reminderMinutesBefore } : {}),
     };
 
     return { plan, tasks: [deadlineTask] };
@@ -223,6 +230,7 @@ export function buildMultiDayPlanAndTasks(
         ? { unitLabel: normalizedUnitLabel }
         : {}),
       ...(scheduledTime !== undefined ? { scheduledTime } : {}),
+      ...(reminderMinutesBefore !== undefined ? { reminderMinutesBefore } : {}),
     };
   });
 

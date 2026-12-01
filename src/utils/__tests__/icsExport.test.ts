@@ -63,6 +63,17 @@ describe('icsExport — RFC 5545 Calendar Export', () => {
         completed: true,
         priority: 'low',
         scheduledTime: '23:45',
+        reminderMinutesBefore: 15,
+        updatedAt: Date.UTC(2026, 10, 30, 12, 0, 0),
+      },
+      {
+        id: 't-at-time',
+        title: 'Quick Quiz',
+        logicalDate: '2026-11-30',
+        completed: false,
+        priority: 'medium',
+        scheduledTime: '19:00',
+        reminderMinutesBefore: 0,
         updatedAt: Date.UTC(2026, 10, 30, 12, 0, 0),
       },
     ];
@@ -101,12 +112,15 @@ describe('icsExport — RFC 5545 Calendar Export', () => {
     );
     expect(ics).toContain('PRIORITY:1');
 
-    // Timed task at 23:45 rolls 30 minutes forward to 00:15 next day
+    // Timed task at 23:45 rolls 30 minutes forward to 00:15 next day and includes VALARM
     expect(ics).toContain('UID:uprosc-task-t-timed@uprosc.app');
     expect(ics).toContain('DTSTART:20261130T234500');
     expect(ics).toContain('DTEND:20261201T001500');
     expect(ics).toContain('PRIORITY:9');
     expect(ics).toContain('STATUS:COMPLETED');
+    expect(ics).toContain('BEGIN:VALARM\r\nACTION:DISPLAY');
+    expect(ics).toContain('TRIGGER:-PT15M\r\nEND:VALARM');
+    expect(ics).toContain('TRIGGER:PT0S\r\nEND:VALARM');
 
     // D-Day goal all-day VEVENT
     expect(ics).toContain('UID:uprosc-dday-dday-1@uprosc.app');

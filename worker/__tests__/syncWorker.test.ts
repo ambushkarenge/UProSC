@@ -750,6 +750,7 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
                 unitTarget: 500,
                 unitLabel: 'words',
                 scheduledTime: '09:00',
+                reminderMinutesBefore: 15,
                 updatedAt: 1000,
               },
             },
@@ -794,9 +795,17 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
     );
     const pull2Body = (await pull2.json()) as {
       serverRevision: number;
-      entities: Array<{ entityType: string; entityId: string }>;
+      entities: Array<{
+        entityType: string;
+        entityId: string;
+        data?: { reminderMinutesBefore?: number } | null;
+      }>;
     };
     expect(pull2Body.entities).toHaveLength(3);
+    expect(
+      pull2Body.entities.find((e) => e.entityId === 'task-s1')?.data
+        ?.reminderMinutesBefore,
+    ).toBe(15);
 
     const push2 = await worker.fetch(
       new Request('https://uprosc.example/api/sync', {

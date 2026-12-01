@@ -30,6 +30,10 @@ import type {
   TodoTask,
 } from '../types/domain';
 import { splitSessionByLogicalDay } from '../utils/date';
+import {
+  applyNormalizedTaskSchedule,
+  clearFiredReminderKeysForUser,
+} from '../utils/reminders';
 import { validateLogTimeRange } from '../utils/sessionValidation';
 import {
   type MultiDayPlanDraftInput,
@@ -177,6 +181,7 @@ export interface AppStoreState extends PersistedAppData {
         | 'unitTarget'
         | 'unitLabel'
         | 'scheduledTime'
+        | 'reminderMinutesBefore'
       >
     >,
   ) => void;
@@ -951,29 +956,24 @@ export const useAppStore = create<AppStoreState>()(
 
       addTask: (input) => {
         const now = Date.now();
-        const trimmedTime = input.scheduledTime?.trim();
         const hasUnits =
           typeof input.unitTarget === 'number' &&
           Number.isFinite(input.unitTarget) &&
           input.unitTarget > 0;
         const trimmedUnitLabel = input.unitLabel?.trim();
-        const created: TodoTask = {
+        const created = applyNormalizedTaskSchedule<TodoTask>({
           ...input,
           id: createId('task'),
           title: input.title.trim(),
           completed: input.completed ?? false,
           updatedAt: now,
-          ...(trimmedTime ? { scheduledTime: trimmedTime } : {}),
           ...(hasUnits
             ? {
                 unitTarget: Math.round(input.unitTarget!),
                 unitLabel: trimmedUnitLabel || 'units',
               }
             : {}),
-        };
-        if (!trimmedTime) {
-          delete created.scheduledTime;
-        }
+        });
         if (!hasUnits) {
           delete created.unitTarget;
           delete created.unitLabel;
@@ -999,7 +999,7 @@ export const useAppStore = create<AppStoreState>()(
           const nextTasks = state.tasks.map((task) => {
             if (task.id !== taskId) return task;
             updated = true;
-            const next: TodoTask = {
+            let next: TodoTask = {
               ...task,
               ...patch,
               title:
@@ -1007,13 +1007,14 @@ export const useAppStore = create<AppStoreState>()(
               updatedAt: now,
             };
 
-            if ('scheduledTime' in patch) {
-              const trimmedTime = patch.scheduledTime?.trim();
-              if (trimmedTime) {
-                next.scheduledTime = trimmedTime;
-              } else {
-                delete next.scheduledTime;
-              }
+            if ('scheduledTime' in patch || 'reminderMinutesBefore' in patch) {
+              next = applyNormalizedTaskSchedule(
+                next,
+                'scheduledTime' in patch ? patch.scheduledTime : task.scheduledTime,
+                'reminderMinutesBefore' in patch
+                  ? patch.reminderMinutesBefore
+                  : task.reminderMinutesBefore,
+              );
             }
 
             if ('unitTarget' in patch) {
@@ -1492,6 +1493,7 @@ export const useAppStore = create<AppStoreState>()(
         const targetUserId = getActiveUserIdSync();
         clearActiveTimerMirror(targetUserId);
         clearStateSnapshotMirror(targetUserId);
+        clearFiredReminderKeysForUser(targetUserId);
         void idbStorage.removeItem(getUserStoreStorageKey(targetUserId));
         applyThemePreference('system');
         set({

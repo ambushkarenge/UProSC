@@ -568,16 +568,32 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
       useAppStore.getState().dirtyEntities[`multiDayPlan:${plan.id}`],
     ).toBeDefined();
 
-    // Mark Day 1 complete, update Day 2 title/time, then shrink plan to 2 days (Nov 28-29)
+    // Mark Day 1 complete, update Day 2 title/time/reminder, then clear time to ensure reminder clears cleanly
     store.toggleTask(createdSlices[0].id);
     store.updateTask(createdSlices[1].id, {
       scheduledTime: '08:30',
+      reminderMinutesBefore: 15,
       unitTarget: 5,
     });
     expect(
       useAppStore.getState().tasks.find((t) => t.id === createdSlices[1].id)
         ?.scheduledTime,
     ).toBe('08:30');
+    expect(
+      useAppStore.getState().tasks.find((t) => t.id === createdSlices[1].id)
+        ?.reminderMinutesBefore,
+    ).toBe(15);
+
+    store.updateTask(createdSlices[1].id, { scheduledTime: '' });
+    expect(
+      useAppStore.getState().tasks.find((t) => t.id === createdSlices[1].id)
+        ?.reminderMinutesBefore,
+    ).toBeUndefined();
+
+    store.updateTask(createdSlices[1].id, {
+      scheduledTime: '08:30',
+      reminderMinutesBefore: 10,
+    });
 
     const rebalanced = store.updateMultiDayPlan(plan.id, {
       title: 'Linear Algebra Revised',
