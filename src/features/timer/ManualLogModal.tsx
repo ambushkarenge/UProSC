@@ -248,7 +248,7 @@ export function ManualLogModal({
       );
     } else {
       onLogged?.(
-        `${editingSession ? 'Updated' : 'Logged'} ${formatDurationCompact(totalSeconds)} Day-Audit block (${payload.activityLabel}).`,
+        `${editingSession ? 'Updated' : 'Logged'} ${formatDurationCompact(totalSeconds)} activity (${payload.activityLabel}).`,
       );
     }
     onClose();
@@ -258,12 +258,12 @@ export function ManualLogModal({
     <ModalDialog
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel={isEditing ? 'Edit log entry' : 'Manual log entry'}
-      title={isEditing ? 'Edit Log Entry' : 'Manual Log & Day Audit'}
+      ariaLabel={isEditing ? 'Edit entry' : 'Log time'}
+      title={isEditing ? 'Edit Entry' : 'Log Time'}
       subtitle={
         isEditing
-          ? 'Adjust time or category (checked against current time & overlaps)'
-          : 'Backfill study time or log Sleep, Gym & Other blocks (5:00 AM split)'
+          ? 'Update time or category'
+          : 'Add past study time or Sleep, Gym & other activities'
       }
       icon={
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
@@ -336,9 +336,8 @@ export function ManualLogModal({
         ) : (
           <div className="space-y-3">
             <p className="rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-2 text-[11px] leading-relaxed text-indigo-900 dark:border-indigo-900/70 dark:bg-indigo-950/30 dark:text-indigo-200">
-              Day-Audit blocks appear on your 5:00 AM – 5:00 AM timeline and
-              breakdown, and are strictly excluded from Ring 1, Study Goals,
-              D-Day hours, and Study Streaks.
+              Non-study activities show up in your 24h breakdown and timeline,
+              without affecting your study goal, countdown hours, or streaks.
             </p>
 
             {entryKind === 'other' && (
@@ -437,13 +436,13 @@ export function ManualLogModal({
           </label>
         </div>
 
-        {/* Live Duration / 5:00 AM Rollover Preview */}
+        {/* Live Duration Preview */}
         {previewValid && (
           <p className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 dark:bg-slate-800/80 dark:text-slate-200">
             Duration: <strong>{formatDurationCompact(previewDurationSeconds)}</strong>
             {crossesRollover
-              ? ` · Crosses 5:00 AM — splits cleanly across ${getLogicalStudyDate(parsedStart)} and ${getLogicalStudyDate(parsedEnd - 1)}`
-              : ` · Logical day ${getLogicalStudyDate(parsedStart)}`}
+              ? ` · Spans 2 study days (${getLogicalStudyDate(parsedStart)} & ${getLogicalStudyDate(parsedEnd - 1)})`
+              : ` · Study day ${getLogicalStudyDate(parsedStart)}`}
           </p>
         )}
 

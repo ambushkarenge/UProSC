@@ -960,4 +960,73 @@ describe('Cloudflare Worker API (/api/auth/* & /api/sync/*) + D1 Isolation', () 
     const authoritative = staleBody.entities.find((e) => e.entityId === 'hab-conv');
     expect(authoritative?.data?.completedDates).toEqual({ '2026-11-29': true });
   });
+
+  it('syncs and sanitizes themePreference in settings across devices', async () => {
+    const { db } = createMockD1();
+    const env: WorkerEnv = { DB: db };
+
+    const reg = await worker.fetch(
+      new Request('https://uprosc.example/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'theme_user', password: 'password123' }),
+      }),
+      env,
+    );
+    const cookie = extractCookieValue(reg.headers.get('Set-Cookie'));
+    const user = ((await reg.json()) as { user: { id: string } }).user;
+
+    const pushRes = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({
+          sinceRevision: 0,
+          changes: [
+            {
+              entityType: 'settings',
+              entityId: 'settings',
+              updatedAt: 2000,
+              deletedAt: null,
+              data: {
+                id: 'settings',
+                dailyStudyGoalMinutes: 120,
+                soundEnabled: true,
+                lastSelectedSubjectId: null,
+                themePreference: 'dark',
+                updatedAt: 2000,
+              },
+            },
+          ],
+        }),
+      }),
+      env,
+    );
+    expect(pushRes.status).toBe(200);
+
+    const pullRes = await worker.fetch(
+      new Request('https://uprosc.example/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-UProSC-User-Id': user.id,
+        },
+        body: JSON.stringify({ sinceRevision: 0, changes: [] }),
+      }),
+      env,
+    );
+    const pullBody = (await pullRes.json()) as {
+      entities: Array<{
+        entityType: string;
+        data: { themePreference?: string } | null;
+      }>;
+    };
+    const settingsRow = pullBody.entities.find((e) => e.entityType === 'settings');
+    expect(settingsRow?.data?.themePreference).toBe('dark');
+  });
 });

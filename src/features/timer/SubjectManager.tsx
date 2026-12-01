@@ -360,7 +360,7 @@ export function SubjectManager({
               Subjects
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tap a subject to focus · today&apos;s totals reset at 5:00 AM
+              Tap a subject to focus
             </p>
           </div>
         </div>

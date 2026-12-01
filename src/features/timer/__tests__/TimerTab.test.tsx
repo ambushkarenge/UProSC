@@ -117,10 +117,10 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+      screen.getByRole('button', { name: 'Analytics' }),
     );
     expect(
-      screen.getByRole('dialog', { name: 'Focus and Day-Audit Analytics' }),
+      screen.getByRole('dialog', { name: 'Study and Daily Breakdown Analytics' }),
     ).toBeInTheDocument();
 
     act(() => {
@@ -159,7 +159,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     expect(useAppStore.getState().sessions).toHaveLength(1);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+      screen.getByRole('button', { name: 'Analytics' }),
     );
     expect(screen.getByTestId(`donut-slice-${subjectId}`)).toBeInTheDocument();
     expect(screen.getByTestId(`timeline-block-${savedId}`)).toBeInTheDocument();
@@ -210,7 +210,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     });
     expect(dialog).toBeInTheDocument();
     expect(screen.getByTestId('wakelock-status-badge')).toHaveTextContent(
-      'Screen Awake',
+      'Screen On',
     );
     expect(screen.getByTestId('fullscreen-clock-readout')).toHaveTextContent(
       '50:00',
@@ -241,9 +241,9 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       screen.getByText(/Protect Your 1-Day Streak|1-Day Streak At Risk/),
     ).toBeInTheDocument();
 
-    // Open Goals modal -> add study-target goal + 0h date-only milestone
+    // Open Goals modal -> add study-target goal + 0h date-only goal
     fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
-    const goalsDialog = screen.getByRole('dialog', { name: 'D-Day Goals' });
+    const goalsDialog = screen.getByRole('dialog', { name: 'Countdown Goals' });
     expect(goalsDialog).toBeInTheDocument();
 
     fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Add Goal' }));
@@ -257,7 +257,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       target: { value: '2026-12-06' },
     });
     fireEvent.change(
-      within(goalsDialog).getByLabelText('Target Study Hours (0 = date-only)'),
+      within(goalsDialog).getByLabelText('Study Hours Goal (0 = date only)'),
       {
         target: { value: '21' },
       },
@@ -272,7 +272,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       }),
     ).toBeInTheDocument();
 
-    // Add second goal with 0h (date-only milestone) -> mark it as Main D-Day
+    // Add second goal with 0h (date-only) -> mark it as Primary
     fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Add Goal' }));
     fireEvent.change(
       within(goalsDialog).getByPlaceholderText('e.g. Finals Week'),
@@ -284,7 +284,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       target: { value: '2026-12-10' },
     });
     fireEvent.change(
-      within(goalsDialog).getByLabelText('Target Study Hours (0 = date-only)'),
+      within(goalsDialog).getByLabelText('Study Hours Goal (0 = date only)'),
       {
         target: { value: '0' },
       },
@@ -292,16 +292,16 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     fireEvent.click(within(goalsDialog).getByRole('button', { name: 'Save Goal' }));
 
     expect(within(goalsDialog).getByText('Results Day')).toBeInTheDocument();
-    expect(within(goalsDialog).getByText('Date Milestone')).toBeInTheDocument();
+    expect(within(goalsDialog).getByText('Date Only')).toBeInTheDocument();
     expect(within(goalsDialog).getAllByRole('progressbar')).toHaveLength(1);
 
-    // Switch Main D-Day to Results Day -> only Results Day is marked Main D-Day & Goals pill reflects D-14
+    // Switch Primary goal to Results Day -> only Results Day is marked Primary & Goals pill reflects D-14
     fireEvent.click(
       within(goalsDialog).getByRole('button', {
-        name: 'Set Results Day as main D-Day',
+        name: 'Star Results Day as primary goal',
       }),
     );
-    expect(within(goalsDialog).getAllByText('Main D-Day')).toHaveLength(1);
+    expect(within(goalsDialog).getAllByText('Primary')).toHaveLength(1);
     expect(
       useAppStore
         .getState()
@@ -346,9 +346,9 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       'Mathematics',
     ]);
 
-    // No separate Manual Log button on main TimerTab header — lives inside Analytics modal
+    // No separate Log Time button on main TimerTab header — lives inside Analytics modal
     expect(
-      screen.queryByRole('button', { name: 'Manual Log' }),
+      screen.queryByRole('button', { name: 'Log Time' }),
     ).not.toBeInTheDocument();
 
     // Seed a timer-logged study session (10:00 - 11:00 today)
@@ -363,13 +363,13 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
         new Date(2026, 10, 26, 11, 0, 0).getTime(),
       );
 
-    // Open Analytics / Day Audit -> click Manual Log inside it
+    // Open Analytics -> click Log Time inside it
     fireEvent.click(
-      screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+      screen.getByRole('button', { name: 'Analytics' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log Time' }));
     expect(
-      screen.getByRole('dialog', { name: 'Manual log entry' }),
+      screen.getByRole('dialog', { name: 'Log time' }),
     ).toBeInTheDocument();
 
     // Select Sleep and enter invalid reversed range first
@@ -394,9 +394,9 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Entry' }));
 
-    // Saving returns directly to Analytics modal -> Sleep shows in Day Audit, Study stays 1h
+    // Saving returns directly to Analytics modal -> Sleep shows in 24h breakdown, Study stays 1h
     const analyticsDialog = screen.getByRole('dialog', {
-      name: 'Focus and Day-Audit Analytics',
+      name: 'Study and Daily Breakdown Analytics',
     });
     expect(
       within(analyticsDialog).getByTestId('day-audit-breakdown'),
@@ -408,7 +408,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       within(analyticsDialog).getByTestId('day-audit-breakdown'),
     ).toHaveTextContent('Study: 1h');
 
-    // Ring 1 & Score only reflect the 1h study session (50% of 2h => score 23), NOT the 2h Sleep
+    // Focus Goal & Score only reflect the 1h study session (50% of 2h => score 23), NOT the 2h Sleep
     expect(
       screen.getByTestId('productivity-score-value'),
     ).toHaveTextContent('23');
@@ -419,7 +419,7 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
         name: 'Edit Mathematics entry',
       }),
     );
-    const editDialog = screen.getByRole('dialog', { name: 'Edit log entry' });
+    const editDialog = screen.getByRole('dialog', { name: 'Edit entry' });
 
     // Future end time (> 14:00 fake current time) rejected
     fireEvent.change(within(editDialog).getByLabelText('End Time'), {

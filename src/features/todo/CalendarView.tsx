@@ -452,18 +452,18 @@ export function CalendarView({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-sky-600" />
-              Today (5a)
+              Today
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-1.5 w-3 rounded-full bg-emerald-500" />
-              Multi-day span
+              Multi-day
             </span>
             <span className="inline-flex items-center gap-1">
               <Star
                 className="h-2.5 w-2.5 fill-amber-500 text-amber-500"
                 aria-hidden="true"
               />
-              D-Day
+              Goal
             </span>
           </div>
 
@@ -473,7 +473,7 @@ export function CalendarView({
               <div>
                 <p className="text-xs font-bold text-slate-900 dark:text-white">
                   {formatLogicalDateShort(selectedDate)}
-                  {selectedDate === todayLogicalDate ? ' · Study Today' : ''}
+                  {selectedDate === todayLogicalDate ? ' · Today' : ''}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {selectedDayTasksSummary
@@ -500,11 +500,11 @@ export function CalendarView({
                     <button
                       type="button"
                       onClick={() => onExportDayIcs(selectedDate)}
-                      aria-label={`Export ${formatLogicalDateShort(selectedDate)} .ics`}
+                      aria-label={`Export ${formatLogicalDateShort(selectedDate)} calendar`}
                       className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       <Download className="h-3 w-3" aria-hidden="true" />
-                      Day .ics
+                      Export Day
                     </button>
                   )}
               </div>
@@ -518,7 +518,7 @@ export function CalendarView({
                     className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-200"
                   >
                     <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                    D-Day: {goal.title}
+                    Goal: {goal.title}
                   </span>
                 ))}
                 {selectedDayPlans.map((plan) => (
@@ -526,8 +526,8 @@ export function CalendarView({
                     key={plan.id}
                     className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-200"
                   >
-                    Span: {plan.title}
-                    {plan.endDate === selectedDate ? ' (Deadline)' : ''}
+                    {plan.title}
+                    {plan.endDate === selectedDate ? ' (Due)' : ''}
                   </span>
                 ))}
               </div>

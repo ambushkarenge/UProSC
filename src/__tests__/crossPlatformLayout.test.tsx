@@ -289,24 +289,43 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.getByRole('heading', { name: 'Subjects' }),
         ).toBeInTheDocument();
 
-        // Goals, Analytics / Day Audit, and Manual Log modals stay viewport-bounded across portrait & landscape
+        // Phase 7A: Manual Theme Switcher adapts to OS and toggles Light / Dark / Auto cleanly across all 8 profiles
+        expect(
+          document.documentElement.classList.contains(scheme),
+        ).toBe(true);
+        const themeBtn = screen.getByTestId('theme-switcher-button');
+        fireEvent.click(themeBtn);
+        const oppositeTheme = scheme === 'dark' ? 'Light' : 'Dark';
+        fireEvent.click(screen.getByRole('button', { name: oppositeTheme }));
+        expect(
+          document.documentElement.classList.contains(
+            oppositeTheme.toLowerCase(),
+          ),
+        ).toBe(true);
+        fireEvent.click(themeBtn);
+        fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+        expect(
+          document.documentElement.classList.contains(scheme),
+        ).toBe(true);
+
+        // Goals, Analytics, and Log Time modals stay viewport-bounded across portrait & landscape
         fireEvent.click(screen.getByRole('button', { name: 'Goals' }));
-        const goalsDialog = screen.getByRole('dialog', { name: 'D-Day Goals' });
+        const goalsDialog = screen.getByRole('dialog', { name: 'Countdown Goals' });
         expect(goalsDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
         fireEvent.keyDown(window, { key: 'Escape' });
 
         fireEvent.click(
-          screen.getByRole('button', { name: 'Analytics / Day Audit' }),
+          screen.getByRole('button', { name: 'Analytics' }),
         );
         const analyticsDialog = screen.getByRole('dialog', {
-          name: 'Focus and Day-Audit Analytics',
+          name: 'Study and Daily Breakdown Analytics',
         });
         expect(analyticsDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
 
-        // Manual Log opens cleanly from inside Analytics and stays viewport-bounded
-        fireEvent.click(screen.getByRole('button', { name: 'Manual Log' }));
+        // Log Time opens cleanly from inside Analytics and stays viewport-bounded
+        fireEvent.click(screen.getByRole('button', { name: 'Log Time' }));
         const manualDialog = screen.getByRole('dialog', {
-          name: 'Manual log entry',
+          name: 'Log time',
         });
         expect(manualDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
         fireEvent.keyDown(window, { key: 'Escape' });
@@ -351,7 +370,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         );
         expect(
           screen.getByRole('heading', {
-            name: 'Daily Tasks, Multi-Day Split & Calendar',
+            name: 'Tasks & Calendar',
           }),
         ).toBeInTheDocument();
 
@@ -361,7 +380,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(taskDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
         fireEvent.keyDown(window, { key: 'Escape' });
 
-        // Quick-add task, toggle complete -> Ring 2 updates, and Calendar collapses/expands cleanly
+        // Quick-add task, toggle complete -> Tasks goal updates, and Calendar collapses/expands cleanly
         fireEvent.change(screen.getByLabelText('Quick add task title'), {
           target: { value: 'Profile Check Task' },
         });
@@ -372,7 +391,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           }),
         );
         expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
-          'Ring 2: 1/1 (100%)',
+          'Tasks: 1/1 (100%)',
         );
         fireEvent.click(
           screen.getByRole('button', { name: 'Collapse calendar' }),
@@ -386,11 +405,11 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
         expect(
           screen.getByRole('heading', {
-            name: 'Daily Habits, Streaks & 5-Step Heatmap',
+            name: 'Daily Habits & Streaks',
           }),
         ).toBeInTheDocument();
 
-        // Phase 5: New Habit composer stays viewport-bounded & habit check-in updates Ring 3 + 5-step heatmap
+        // Phase 5: New Habit composer stays viewport-bounded & habit check-in updates Habits + habit grid
         fireEvent.click(screen.getByRole('button', { name: 'New Habit' }));
         const habitDialog = screen.getByRole('dialog', { name: 'New Habit' });
         expect(habitDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
@@ -405,7 +424,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           }),
         );
         expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
-          'Ring 3: 1/1 (100%)',
+          'Habits: 1/1 (100%)',
         );
         expect(
           screen.getByRole('grid', { name: 'Daily habit consistency grid' }),
@@ -414,12 +433,12 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.getByTestId('heatmap-day-inspector'),
         ).toBeInTheDocument();
 
-        // Launcher popover stays viewport-bounded on narrow portrait & short landscape
+        // Study Tools popover stays viewport-bounded on narrow portrait & short landscape
         fireEvent.click(
-          screen.getByRole('button', { name: 'Open app launcher' }),
+          screen.getByRole('button', { name: 'Open tools' }),
         );
         const dialog = screen.getByRole('dialog', {
-          name: 'Sub-App Launcher',
+          name: 'Study Tools',
         });
         expect(dialog.className).toContain('max-w-[calc(100vw-2rem)]');
         expect(dialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
@@ -491,7 +510,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           target: { value: 'Study Buddy' },
         });
         fireEvent.click(
-          screen.getByRole('button', { name: 'Create Isolated Local Profile' }),
+          screen.getByRole('button', { name: 'Create Profile' }),
         );
         await waitFor(() => {
           expect(useAppStore.getState().activeUserId).not.toBe(
@@ -521,7 +540,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
 
         fireEvent.keyDown(window, { key: 'k', metaKey: true });
         fireEvent.click(
-          screen.getByRole('button', { name: /Backup & Sync Diagnostics/i }),
+          screen.getByRole('button', { name: /Backup & Data/i }),
         );
         const drawerPanel = await screen.findByTestId('subapp-drawer-panel');
         expect(drawerPanel.className).toContain('md:rounded-l-3xl');

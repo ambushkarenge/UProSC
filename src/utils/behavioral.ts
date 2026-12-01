@@ -207,12 +207,12 @@ export function deriveBehavioralInsight({
       tone: 'positive',
       title:
         extraMinutes >= 15
-          ? `Overdrive Mode (+${formatMinutesCompact(extraMinutes)})`
-          : 'Daily Focus Ring Closed!',
+          ? `Bonus Focus (+${formatMinutesCompact(extraMinutes)})`
+          : 'Daily Focus Goal Hit!',
       message:
         streak.currentStreakDays >= 2
-          ? `${formatMinutesCompact(todayMinutes)} logged today · ${streak.currentStreakDays}-day focus streak locked in.`
-          : `${formatMinutesCompact(todayMinutes)} logged today — Ring 1 is at 100%.`,
+          ? `${formatMinutesCompact(todayMinutes)} studied today · ${streak.currentStreakDays}-day focus streak locked in.`
+          : `${formatMinutesCompact(todayMinutes)} studied today — daily goal complete.`,
       streak,
       todayMinutes,
       dailyGoalMinutes: safeGoalMinutes,
@@ -229,8 +229,8 @@ export function deriveBehavioralInsight({
       title: 'Deep Focus in Progress',
       message:
         remainingGoalMinutes > 0
-          ? `${formatMinutesCompact(remainingGoalMinutes)} more today closes Ring 1 (${formatMinutesCompact(todayMinutes)}/${formatMinutesCompact(safeGoalMinutes)}).`
-          : 'Ring 1 is already full — keep stacking extra focus time!',
+          ? `${formatMinutesCompact(remainingGoalMinutes)} more today reaches your goal (${formatMinutesCompact(todayMinutes)}/${formatMinutesCompact(safeGoalMinutes)}).`
+          : 'Daily goal hit — keep going for bonus focus!',
       streak,
       todayMinutes,
       dailyGoalMinutes: safeGoalMinutes,
@@ -250,8 +250,8 @@ export function deriveBehavioralInsight({
         ? `${streak.currentStreakDays}-Day Streak At Risk`
         : `Protect Your ${streak.currentStreakDays}-Day Streak`,
       message: isUrgent
-        ? `Only ${rolloverText} before the 5:00 AM rollover. Log even 15m now so you don't lose your ${streak.currentStreakDays}-day streak.`
-        : `Yesterday's momentum is waiting — start a ${suggestedSprintMinutes}m block before 5:00 AM to extend to ${streak.currentStreakDays + 1} days.`,
+        ? `Only ${rolloverText} left today. Study 15m now so you don't lose your ${streak.currentStreakDays}-day streak.`
+        : `Yesterday's momentum is waiting — start a ${suggestedSprintMinutes}m session today to reach ${streak.currentStreakDays + 1} days.`,
       streak,
       todayMinutes,
       dailyGoalMinutes: safeGoalMinutes,
@@ -300,10 +300,10 @@ export function deriveBehavioralInsight({
       tone: 'nudge',
       title: behindDDayPace
         ? `${dDayInfo?.badgeText} Pace Check`
-        : 'Gentle Pace Nudge',
+        : 'Pace Check',
       message: behindDDayPace
-        ? `${dDayInfo?.goal.title} needs ${dDayNeedsDailyHours.toFixed(1)}h/day. A ${suggestedSprintMinutes}m sprint moves both Ring 1 and D-Day forward.`
-        : `${formatMinutesCompact(remainingGoalMinutes)} left for today's Ring 1 (${formatRolloverCountdown(hoursUntilRollover)} before 5:00 AM).`,
+        ? `${dDayInfo?.goal.title} needs ${dDayNeedsDailyHours.toFixed(1)}h/day. A ${suggestedSprintMinutes}m sprint moves today's goal and your target forward.`
+        : `${formatMinutesCompact(remainingGoalMinutes)} left for today's study goal (${formatRolloverCountdown(hoursUntilRollover)}).`,
       streak,
       todayMinutes,
       dailyGoalMinutes: safeGoalMinutes,
@@ -322,8 +322,8 @@ export function deriveBehavioralInsight({
         : 'Ready for Deep Focus',
     message:
       todayMinutes > 0
-        ? `${formatMinutesCompact(remainingGoalMinutes)} remaining to close Ring 1 today.`
-        : `Start a ${suggestedSprintMinutes}m Pomodoro or stopwatch session to fill Ring 1.`,
+        ? `${formatMinutesCompact(remainingGoalMinutes)} left to reach today's study goal.`
+        : `Start a ${suggestedSprintMinutes}m timer or stopwatch to begin today's study goal.`,
     streak,
     todayMinutes,
     dailyGoalMinutes: safeGoalMinutes,

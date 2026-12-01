@@ -4,6 +4,7 @@ import { AppHeader } from './components/Header/AppHeader';
 import { HabitsTab } from './features/habits/HabitsTab';
 import { TimerTab } from './features/timer/TimerTab';
 import { TodoTab } from './features/todo/TodoTab';
+import { useThemeSync } from './hooks/useThemeSync';
 import {
   initializeAppPersistence,
   teardownAppPersistence,
@@ -29,6 +30,7 @@ const CORE_TABS: readonly CoreTabDefinition[] = [
  */
 export function App() {
   const [activeTab, setActiveTab] = useState<CoreTabId>('timer');
+  useThemeSync();
 
   useEffect(() => {
     void initializeAppPersistence();

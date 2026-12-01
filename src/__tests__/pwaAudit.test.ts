@@ -54,8 +54,9 @@ describe('Phase 6 PWA, Offline & Landscape Audit', () => {
     expect(wrangler).toContain('"directory": "./dist"');
   });
 
-  it('enables OS-adaptive color-scheme and spinnerless number inputs in src/index.css', () => {
+  it('enables class-based dark variant, OS-adaptive color-scheme, and spinnerless number inputs in src/index.css', () => {
     const css = readProjectFile('src/index.css');
+    expect(css).toContain('@custom-variant dark');
     expect(css).toContain('color-scheme: light dark');
     expect(css).toContain('input[type="number"]');
   });

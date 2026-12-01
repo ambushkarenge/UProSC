@@ -9,10 +9,10 @@
     <title>UProSC — Study &amp; Productivity</title>
     <meta
       name="description"
-      content="Offline-first study timer, daily planner, and habit consistency rings."
+      content="Study timer, daily tasks, and habit consistency tracker."
     />
 
-    <!-- System-adaptive browser UI color -->
+    <!-- Adaptive & manual browser UI color -->
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
@@ -23,6 +23,18 @@
       media="(prefers-color-scheme: dark)"
       content="#090d16"
     />
+    <script>
+      try {
+        var pref = localStorage.getItem('uprosc:theme-preference');
+        var isDark =
+          pref === 'dark' ||
+          (pref !== 'light' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.classList.toggle('light', !isDark);
+      } catch (e) {}
+    </script>
 
     <!-- PWA & iOS Add to Home Screen support -->
     <meta name="mobile-web-app-capable" content="yes" />

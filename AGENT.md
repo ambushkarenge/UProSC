@@ -24,14 +24,13 @@ The user is learning web development simultaneously while building UProSC. Follo
 
 ## 3. Non-Negotiable Architecture & Product Rules
 1. **Strict 3-Tab Layout:** Navigation must strictly contain **3 primary tabs** (`Timer`, `To-Do`, `Habits`) plus a persistent **3-Ring Header**. Never add extra tabs to the main navigation bar.
-2. **Modular Sub-Apps Isolation:**
-   - Entry point: compact **9-dot App Launcher** in top-right header + `Cmd/Ctrl + K` shortcut.
-   - Sub-apps render inside a slide-over drawer (desktop) or full-height bottom sheet/modal (mobile) **on top of** the active tab without interrupting a running timer.
-   - Every sub-app lives in `src/subapps/<app-name>/` and registers `{ id, name, icon, description, component }` in `src/subapps/registry.ts` without modifying the 3 core tabs.
-3. **5:00 AM Logical Study Day (`getLogicalStudyDate`):**
-   - Subtract 5 hours (`5 * 3600 * 1000` ms) from the timestamp before extracting **local** `YYYY-MM-DD` (never use `.toISOString()` UTC date slicing, which shifts days in non-UTC timezones like IST `+05:30`).
-   - Both timer-logged study sessions and manual Day-Audit activity logs crossing 5:00 AM are split cleanly at the 5:00 AM boundary into two logical-day records.
-   - Apply this rule consistently across Focus Sessions, Day-Audit logs, Today's To-Do tasks, Habits/Streaks/Heatmap, and Behavioral Companion warnings.
+2. **Modular Tools & Zero Header Clutter (Option 1A):**
+   - Keep the sticky header strictly single-row (`Logo`, `3-Ring Summary`, `Theme Toggle`, `Account / Menu`). Do **NOT** re-add a standalone 9-dot header button or `⌘K` search pop-up.
+   - **Focus Sounds** (`AmbientAudioSubApp`) lives directly on the **Timer** tab via a Headphones toggle; **Backup & Data** lives inside `AccountSyncModal`; any future modular tools from `src/subapps/registry.ts` appear inside a compact **"More Tools"** section of `AccountSyncModal` and open over the active tab without interrupting a running timer.
+3. **5:00 AM Logical Day Rollover (`getLogicalStudyDate`):**
+   - Subtract 5 hours (`STUDY_DAY_ROLLOVER_HOUR = 5`) from the timestamp before extracting **local** `YYYY-MM-DD` (never use `.toISOString()` UTC date slicing, which shifts days in non-UTC timezones like IST `+05:30`).
+   - Both timer-logged study sessions and manual non-study activity logs crossing 5:00 AM are split cleanly at the boundary into two logical-day records.
+   - Apply this rule consistently across Focus Sessions, Daily Activity logs, Today's To-Do tasks, Habits/Streaks/Heatmap, and Study Pace warnings. (Do **not** add a customizable day-reset setting — the user knows the day resets at 5:00 AM.)
 4. **Rings & Productivity Score:**
    - **Ring 1 (Focus Time):** `loggedStudyMinutesToday / dailyStudyGoalMinutes` (includes live active session progress; strictly excludes non-study Day-Audit activities such as Sleep, Gym, or Other).
    - **Ring 2 (Tasks):** `completedTasksToday / totalTasksDueToday`.
@@ -43,12 +42,17 @@ The user is learning web development simultaneously while building UProSC. Follo
    - Persist active timer state to both IndexedDB and `localStorage` so reloads/force-quits never lose running sessions.
    - Full-Screen Mode uses the Screen Wake Lock API (`navigator.wakeLock`) with `visibilitychange` re-acquisition and a CSS `inset-0` full-screen fallback (for iPhone Safari).
 6. **Visual Theme:**
-   - **System-adaptive** (light & dark matching OS preference from Day 1, respecting `env(safe-area-inset-*)` for mobile notches/home indicators).
+   - **System-adaptive + Manual Toggle (`system` / `light` / `dark`)** via Tailwind class-based `.dark` (`@custom-variant dark`), respecting `env(safe-area-inset-*)` for mobile notches/home indicators and landscape short viewports.
 7. **Multi-User Isolation & Low-Traffic Sync:**
    - All persisted data (`uprosc-app-state:${userId}`, `uprosc:active-timer-mirror:${userId}`, subjects, sessions, tasks, multi-day plans, habits, D-Day, settings) MUST be strictly isolated per `userId` — switching users must never leak data.
    - Persist locally first (IndexedDB + `localStorage` active-timer mirror + `pagehide`/`visibilitychange` flush) and keep the active user signed in across browser/tab closes so zero data is lost.
    - Sync across devices via **lightweight periodic sync + user-forced "Sync Now"** without excessive traffic: never sync on every timer second or UI tap; use dirty flags, revision/ETag checks (zero payload when unchanged), visibility-gated periodic intervals, and per-entity `updatedAt` / `deletedAt` tombstone deltas.
    - Account switcher & Sync status pill live in the persistent header/popover/modal — never add extra navigation tabs.
+8. **UI Copy & Visual Hierarchy (`Symbol > Student Language > Developer Language`):**
+   - Apply strictly across the entire app (Phase 7A) and enforce on **all future phases (`7B–7H` and beyond)**:
+     1. **Symbols / Visuals first:** Prefer clear icons, colored dots, badges, progress bars/rings, and compact numeric readouts over verbose text labels.
+     2. **Student Language second:** When text is required, use natural, plain student wording (`"Export Calendar"`, `"Backup & Data"`, `"Focus Goal"`, `"Daily Breakdown"`, `"Saved on this device"`, `"Works offline"`).
+     3. **Developer Language last (avoid in UI):** Never expose internal engineering terms (`PWA`, `IndexedDB`, `IDB`, `SW`, `Cache API`, `CSS`, `Wake Lock`, `tombstones`, `dirty`, `delta queue`, `CRDT`, `LWW`, `rev #`, `payload`, `JSON`, `localStorage`, `.ics`, `logical study day`, `rollover`, `Ring 1/2/3`, `Day-Audit`, `slices`, `rebalance`, `Web Audio API`, `Scope ID`, `sub-app`, `zero-item rule`, `overdrive`) in student-facing UI; keep `5:00 AM` implicit unless a countdown/split edge case genuinely needs a minimal cue.
 
 ---
 

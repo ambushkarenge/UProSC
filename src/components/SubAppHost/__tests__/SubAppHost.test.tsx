@@ -36,27 +36,27 @@ describe('Sub-App Launcher & Responsive Drawer Host', () => {
     const startedAt = useAppStore.getState().activeTimer.segmentStartTime;
     expect(startedAt).not.toBeNull();
 
-    // Open launcher via Cmd+K
+    // Open tools launcher via Cmd+K
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    const launcher = screen.getByRole('dialog', { name: 'Sub-App Launcher' });
+    const launcher = screen.getByRole('dialog', { name: 'Study Tools' });
     expect(launcher).toBeInTheDocument();
 
-    // Filter sub-apps
-    const filterInput = screen.getByLabelText('Filter sub-apps');
+    // Filter tools
+    const filterInput = screen.getByLabelText('Search tools');
     fireEvent.change(filterInput, { target: { value: 'backup' } });
     expect(
-      screen.getByRole('button', { name: /Backup & Sync Diagnostics/i }),
+      screen.getByRole('button', { name: /Backup & Data/i }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /Ambient Focus Audio/i }),
+      screen.queryByRole('button', { name: /Focus Sounds/i }),
     ).not.toBeInTheDocument();
 
-    // Open Backup & Sync Diagnostics in SubAppDrawer
+    // Open Backup & Data in SubAppDrawer
     fireEvent.click(
-      screen.getByRole('button', { name: /Backup & Sync Diagnostics/i }),
+      screen.getByRole('button', { name: /Backup & Data/i }),
     );
     const drawerDialog = await screen.findByRole('dialog', {
-      name: 'Backup & Sync Diagnostics',
+      name: 'Backup & Data',
     });
     expect(drawerDialog).toBeInTheDocument();
     expect(
@@ -70,24 +70,24 @@ describe('Sub-App Launcher & Responsive Drawer Host', () => {
       'Focusing',
     );
 
-    // Switch directly inside the drawer to Ambient Focus Audio
+    // Switch directly inside the drawer to Focus Sounds
     fireEvent.click(
-      screen.getByRole('button', { name: 'Ambient Focus Audio' }),
+      screen.getByRole('button', { name: 'Focus Sounds' }),
     );
     expect(
       await screen.findByTestId('ambient-audio-status'),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Soundscape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
 
     // Pressing Ctrl+K while drawer is open closes drawer and reveals launcher cleanly
     act(() => {
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     });
     expect(
-      screen.queryByRole('dialog', { name: 'Ambient Focus Audio' }),
+      screen.queryByRole('dialog', { name: 'Focus Sounds' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('dialog', { name: 'Sub-App Launcher' }),
+      screen.getByRole('dialog', { name: 'Study Tools' }),
     ).toBeInTheDocument();
     expect(
       screen.getByTestId('launcher-audio-active-dot'),
@@ -99,7 +99,7 @@ describe('Sub-App Launcher & Responsive Drawer Host', () => {
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     });
     expect(
-      screen.queryByRole('dialog', { name: 'Sub-App Launcher' }),
+      screen.queryByRole('dialog', { name: 'Study Tools' }),
     ).not.toBeInTheDocument();
   });
 });

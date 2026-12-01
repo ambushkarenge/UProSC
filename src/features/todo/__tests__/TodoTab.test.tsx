@@ -27,9 +27,9 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     render(<App />);
 
     fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
-    expect(screen.getByText('Study Day: Nov 29')).toBeInTheDocument();
+    expect(screen.getByText('Today · Nov 29')).toBeInTheDocument();
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
-      'Ring 2: 0/0 (0%)',
+      'Tasks: 0/0 (0%)',
     );
     expect(
       screen.getByTestId('productivity-score-value'),
@@ -47,17 +47,17 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     expect(useAppStore.getState().tasks[0].logicalDate).toBe('2026-11-29');
     expect(useAppStore.getState().tasks[0].priority).toBe('high');
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
-      'Ring 2: 0/1 (0%)',
+      'Tasks: 0/1 (0%)',
     );
 
-    // Check off task -> Ring 2 hits 100%, Score = 35% of 100 = 35
+    // Check off task -> Tasks hits 100%, Score = 35% of 100 = 35
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Mark "Practice Physics Set" complete',
       }),
     );
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
-      'Ring 2: 1/1 (100%)',
+      'Tasks: 1/1 (100%)',
     );
     expect(
       screen.getByTestId('productivity-score-value'),
@@ -88,10 +88,10 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     fireEvent.change(within(modal).getByLabelText('End / Deadline Date'), {
       target: { value: '2026-11-30' },
     });
-    fireEvent.change(within(modal).getByLabelText('Total Units (optional)'), {
+    fireEvent.change(within(modal).getByLabelText('Total Amount (optional)'), {
       target: { value: '10' },
     });
-    fireEvent.change(within(modal).getByLabelText('Unit Label'), {
+    fireEvent.change(within(modal).getByLabelText('Unit (pages, problems...)'), {
       target: { value: 'pages' },
     });
 
@@ -153,8 +153,8 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       render(<App />);
       fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
 
-      // D-Day marker appears on selected date Nov 29
-      expect(screen.getByText('D-Day: Finals')).toBeInTheDocument();
+      // Goal marker appears on selected date Nov 29
+      expect(screen.getByText('Goal: Finals')).toBeInTheDocument();
 
       // Switch Month -> Week (7 day cells)
       const modeGroup = screen.getByRole('group', {
@@ -171,12 +171,12 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       fireEvent.click(screen.getByRole('button', { name: 'Expand calendar' }));
       expect(screen.getByRole('grid')).toBeInTheDocument();
 
-      // Export .ics button creates Blob and triggers download
-      fireEvent.click(screen.getByRole('button', { name: 'Export .ics' }));
+      // Export Calendar button creates Blob and triggers download
+      fireEvent.click(screen.getByRole('button', { name: 'Export Calendar' }));
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(clickSpy).toHaveBeenCalledTimes(1);
       expect(
-        screen.getByText(/Exported 1 task & 1 D-Day goal to \.ics\./i),
+        screen.getByText(/Calendar exported \(1 task & 1 goal\)\./i),
       ).toBeInTheDocument();
     } finally {
       clickSpy.mockRestore();

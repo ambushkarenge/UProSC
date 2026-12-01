@@ -26,6 +26,7 @@ import type {
   Subject,
   SyncEntityType,
   SyncTombstone,
+  ThemePreference,
   TodoTask,
 } from '../types/domain';
 import { splitSessionByLogicalDay } from '../utils/date';
@@ -34,6 +35,10 @@ import {
   type MultiDayPlanDraftInput,
   buildMultiDayPlanAndTasks,
 } from '../utils/taskSplit';
+import {
+  applyThemePreference,
+  normalizeThemePreference,
+} from '../utils/theme';
 import { getActiveUserIdSync, setActiveProfileId } from './accountManager';
 import {
   DEFAULT_LOCAL_USER_ID,
@@ -127,6 +132,7 @@ export interface AppStoreState extends PersistedAppData {
   setDailyStudyGoalMinutes: (minutes: number) => void;
   setSoundEnabled: (enabled: boolean) => void;
   setLastSelectedSubjectId: (subjectId: string | null) => void;
+  setThemePreference: (theme: ThemePreference) => void;
   addSubject: (input: {
     name: string;
     color: string;
@@ -226,6 +232,7 @@ function createInitialPersistedData(
     dailyStudyGoalMinutes: DEFAULT_DAILY_STUDY_GOAL_MINUTES,
     soundEnabled: true,
     lastSelectedSubjectId: null,
+    themePreference: 'system',
     settingsUpdatedAt: 0,
     subjects: [],
     sessions: [],
@@ -247,6 +254,7 @@ export function extractPersistedAppData(state: PersistedAppData): PersistedAppDa
     dailyStudyGoalMinutes: state.dailyStudyGoalMinutes,
     soundEnabled: state.soundEnabled,
     lastSelectedSubjectId: state.lastSelectedSubjectId,
+    themePreference: normalizeThemePreference(state.themePreference),
     settingsUpdatedAt: state.settingsUpdatedAt,
     subjects: state.subjects,
     sessions: state.sessions,
@@ -326,6 +334,7 @@ function normalizePersistedPartial(
     ...s,
     activeUserId: userId,
     lastSelectedSubjectId,
+    themePreference: normalizeThemePreference(s.themePreference),
     subjects,
     sessions: Array.isArray(s.sessions) ? s.sessions : [],
     tasks: Array.isArray(s.tasks) ? s.tasks : [],
@@ -504,6 +513,23 @@ export const useAppStore = create<AppStoreState>()(
             ),
           };
         });
+      },
+
+      setThemePreference: (theme) => {
+        const normalized = normalizeThemePreference(theme);
+        const now = Date.now();
+        applyThemePreference(normalized);
+        set((state) => ({
+          themePreference: normalized,
+          settingsUpdatedAt: now,
+          stateUpdatedAt: now,
+          dirtyEntities: withDirtyMark(
+            state.dirtyEntities,
+            'settings',
+            'settings',
+            now,
+          ),
+        }));
       },
 
       addSubject: ({ name, color, dailyGoalMinutes = 60 }) => {
@@ -1467,6 +1493,7 @@ export const useAppStore = create<AppStoreState>()(
         clearActiveTimerMirror(targetUserId);
         clearStateSnapshotMirror(targetUserId);
         void idbStorage.removeItem(getUserStoreStorageKey(targetUserId));
+        applyThemePreference('system');
         set({
           ...createInitialPersistedData(targetUserId, true),
         });
@@ -1479,6 +1506,9 @@ export const useAppStore = create<AppStoreState>()(
       partialize: (state): PersistedAppData => extractPersistedAppData(state),
       onRehydrateStorage: () => (rehydratedState) => {
         if (!rehydratedState) return;
+        applyThemePreference(
+          normalizeThemePreference(rehydratedState.themePreference),
+        );
         const userId = rehydratedState.activeUserId || getActiveUserIdSync();
         const mirror = readActiveTimerMirror(userId);
         if (
@@ -1579,6 +1609,7 @@ export async function loadPersistedDataForUser(
  */
 export async function hydrateStoreForUser(userId: string): Promise<void> {
   const data = await loadPersistedDataForUser(userId);
+  applyThemePreference(normalizeThemePreference(data.themePreference));
   useAppStore.setState({
     ...data,
     hasHydrated: true,
@@ -1656,6 +1687,7 @@ export async function applySyncedResultForUser(
       if (nextTimerUpdatedAt > state.activeTimerUpdatedAt) {
         saveActiveTimerMirror(nextTimer, nextTimerUpdatedAt, userId);
       }
+      applyThemePreference(normalizeThemePreference(merged.themePreference));
 
       return {
         ...merged,
@@ -1719,6 +1751,7 @@ export async function importBackupForActiveUser(
     nextData.activeTimerUpdatedAt,
     targetUserId,
   );
+  applyThemePreference(normalizeThemePreference(nextData.themePreference));
 
   useAppStore.setState({
     ...nextData,

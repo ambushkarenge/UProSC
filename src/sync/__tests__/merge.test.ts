@@ -292,6 +292,7 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
           dailyStudyGoalMinutes: 150,
           soundEnabled: true,
           lastSelectedSubjectId: 'subj-1',
+          themePreference: 'dark',
           updatedAt: 5000,
         },
         updatedAt: 5000,
@@ -304,6 +305,7 @@ describe('sync/merge — LWW, Tombstones & Per-Date Habit Merging', () => {
     expect(merged.dDayGoals.find((g) => g.id === 'dday-primary')?.targetStudyHours).toBe(0);
     expect(merged.tombstones['dday:goal-1']?.deletedAt).toBe(4500);
     expect(merged.activeTimer.subjectId).toBe('subj-1');
+    expect(merged.themePreference).toBe('dark');
   });
 
   it('sorts subjects by sortOrder and keeps only the newest Main D-Day goal after sync', () => {

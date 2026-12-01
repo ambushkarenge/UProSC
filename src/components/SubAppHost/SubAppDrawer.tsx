@@ -87,18 +87,18 @@ export function SubAppDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close sub-app drawer"
+              aria-label="Close tool panel"
               className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Quick Sub-App Switcher */}
+          {/* Quick Tool Switcher */}
           {SUBAPP_REGISTRY.length > 1 && (
             <div
               role="group"
-              aria-label="Switch sub-app"
+              aria-label="Switch tool"
               className="mt-2.5 flex flex-wrap gap-1.5"
             >
               {SUBAPP_REGISTRY.map((app) => {

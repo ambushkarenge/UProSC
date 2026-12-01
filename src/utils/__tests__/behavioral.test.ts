@@ -71,7 +71,7 @@ describe('behavioral.ts — Focus Streaks & Behavioral Companion', () => {
     expect(insight.streak.currentStreakDays).toBe(2);
     expect(insight.streak.todayLockedIn).toBe(true);
     expect(insight.streak.streakAtRisk).toBe(false);
-    expect(insight.title).toContain('Overdrive Mode');
+    expect(insight.title).toContain('Bonus Focus');
   });
 
   it('surfaces active_flow state when timer is currently running', () => {

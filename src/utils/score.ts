@@ -244,7 +244,7 @@ export function calculateDailyProductivity({
     displayValue: `${completedTasksCount}/${totalTasksCount}`,
     detailText:
       totalTasksCount === 0
-        ? '0 tasks due today (0% — zero-item rule)'
+        ? 'No tasks due today'
         : `${completedTasksCount} of ${totalTasksCount} tasks done (${todoPercentage}%)`,
   };
 
@@ -269,7 +269,7 @@ export function calculateDailyProductivity({
     displayValue: `${completedHabitsCount}/${totalHabitsCount}`,
     detailText:
       totalHabitsCount === 0
-        ? '0 active habits (0% — zero-item rule)'
+        ? 'No active habits'
         : `${completedHabitsCount} of ${totalHabitsCount} habits done (${habitsPercentage}%)`,
   };
 

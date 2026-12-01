@@ -57,7 +57,7 @@ export function AppLauncherPopover({
     <div
       id="subapp-launcher-popover"
       role="dialog"
-      aria-label="Sub-App Launcher"
+      aria-label="Study Tools"
       className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-4.5rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-start justify-between gap-2">
@@ -67,17 +67,17 @@ export function AppLauncherPopover({
           </span>
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Sub-Apps Launcher
+              Study Tools
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Modular tools · <kbd className="font-mono">⌘/Ctrl+K</kbd>
+              Quick helpers
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close app launcher"
+          aria-label="Close tools"
           className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -104,17 +104,17 @@ export function AppLauncherPopover({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Filter sub-apps"
-            placeholder="Search sub-apps..."
+            aria-label="Search tools"
+            placeholder="Search tools..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
           />
         </div>
       </form>
 
-      {/* Registered Sub-Apps */}
+      {/* Registered Tools */}
       {filteredApps.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          No sub-apps match &ldquo;{query.trim()}&rdquo;.
+          No tools match &ldquo;{query.trim()}&rdquo;.
         </p>
       ) : (
         <ul className="mt-2.5 space-y-1.5">
@@ -173,7 +173,7 @@ export function AppLauncherPopover({
       )}
 
       <p className="mt-2.5 border-t border-slate-200/80 pt-2 text-[10px] leading-relaxed text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        Opens over your active tab without interrupting a running timer.
+        Opens without interrupting your running timer.
       </p>
     </div>
   );

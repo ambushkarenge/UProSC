@@ -116,11 +116,14 @@ export interface DDayGoal extends SyncableRecord {
   isMain?: boolean;
 }
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
 export interface UserSettingsData extends SyncableRecord {
   id: 'settings';
   dailyStudyGoalMinutes: number;
   soundEnabled: boolean;
   lastSelectedSubjectId?: string | null;
+  themePreference?: ThemePreference;
 }
 
 export type TimerMode = 'stopwatch' | 'countdown';

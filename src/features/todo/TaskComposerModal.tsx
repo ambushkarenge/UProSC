@@ -193,7 +193,7 @@ export function TaskComposerModal({
 
     setTitleError(trimmedTitle ? null : 'Enter a task title.');
     setUnitsError(unitsCheck.ok ? null : unitsCheck.error);
-    setTimeError(timeValid ? null : 'Enter a valid 24-hour time (HH:mm).');
+    setTimeError(timeValid ? null : 'Enter a valid time (e.g. 14:30).');
 
     if (kind === 'single') {
       let validDue = false;
@@ -300,8 +300,8 @@ export function TaskComposerModal({
 
   const modalSubtitle =
     kind === 'multi'
-      ? 'Auto-split workloads evenly across days or set a multi-day deadline'
-      : 'Anchored to your 5:00 AM logical study day and Ring 2';
+      ? 'Spread work evenly across days or set a multi-day deadline'
+      : 'Counts toward your daily task goal';
 
   return (
     <ModalDialog
@@ -340,7 +340,7 @@ export function TaskComposerModal({
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              One-Time Task
+              One-Time
             </button>
             <button
               type="button"
@@ -355,7 +355,7 @@ export function TaskComposerModal({
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              Multi-Day Split
+              Multi-Day
             </button>
           </div>
         )}
@@ -431,7 +431,7 @@ export function TaskComposerModal({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Due Study Day
+                Due Date
               </span>
               <input
                 type="date"
@@ -447,7 +447,7 @@ export function TaskComposerModal({
 
             <label className="block">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Time (optional, for .ics)
+                Time (optional)
               </span>
               <input
                 type="time"
@@ -504,8 +504,8 @@ export function TaskComposerModal({
                 </span>
                 <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                   {splitEvenly
-                    ? 'Creates one balanced task slice per day for Ring 2'
-                    : 'Tracks a multi-day span on the calendar with 1 deadline task'}
+                    ? 'Creates one balanced task per day'
+                    : 'Shows a multi-day bar on the calendar with 1 deadline task'}
                 </span>
               </div>
               <input
@@ -543,7 +543,7 @@ export function TaskComposerModal({
           <label className="block">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {kind === 'multi'
-                ? 'Total Units (optional)'
+                ? 'Total Amount (optional)'
                 : 'Target Amount (optional)'}
             </span>
             <input
@@ -571,7 +571,7 @@ export function TaskComposerModal({
 
           <label className="block">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              Unit Label
+              Unit (pages, problems...)
             </span>
             <input
               type="text"

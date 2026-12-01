@@ -85,7 +85,7 @@ export function HabitComposerModal({
       onClose={onClose}
       ariaLabel={editingHabit ? 'Edit Habit' : 'New Habit'}
       title={editingHabit ? 'Edit Habit' : 'New Daily Habit'}
-      subtitle="Feeds Ring 3 & your 5:00 AM consistency heatmap"
+      subtitle="Tracks daily check-ins and streaks"
       icon={
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
           <Flame className="h-4 w-4" aria-hidden="true" />
@@ -107,7 +107,7 @@ export function HabitComposerModal({
               {name.trim() || 'Your Daily Habit'}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              One-tap daily check-in · 5:00 AM logical day
+              One-tap daily check-in
             </p>
           </div>
         </div>

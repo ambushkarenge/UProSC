@@ -114,39 +114,39 @@ describe('Ambient Focus Audio Sub-App', () => {
 
     const { unmount } = render(<AmbientAudioSubApp />);
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Standby',
+      'Ready',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Play Soundscape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Playing in Background',
+      'Playing',
     );
     expect(mockAudio.startFns).toHaveLength(1);
 
-    // Switching to Alpha Drone stops previous source and starts dual oscillators
-    fireEvent.click(screen.getByRole('button', { name: /Alpha Drone/i }));
+    // Switching to Focus Hum stops previous source and starts dual oscillators
+    fireEvent.click(screen.getByRole('button', { name: /Focus Hum/i }));
     expect(mockAudio.stopFns[0]).toHaveBeenCalledTimes(1);
     expect(mockAudio.startFns.length).toBeGreaterThanOrEqual(3);
 
     // Adjust volume smoothly
-    fireEvent.change(screen.getByLabelText('Ambient audio volume'), {
+    fireEvent.change(screen.getByLabelText('Focus sounds volume'), {
       target: { value: '75' },
     });
     expect(screen.getByTestId('ambient-volume-value')).toHaveTextContent('75%');
     expect(mockAudio.setTargetAtTime).toHaveBeenCalled();
 
-    // Closing the sub-app drawer unmounts the component without stopping playback
+    // Closing the tool drawer unmounts the component without stopping playback
     unmount();
     expect(ambientAudioEngine.getSnapshot().isPlaying).toBe(true);
 
     // Reopening shows live playing state
     render(<AmbientAudioSubApp />);
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Playing in Background',
+      'Playing',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Pause Audio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Standby',
+      'Ready',
     );
   });
 
@@ -171,9 +171,9 @@ describe('Ambient Focus Audio Sub-App', () => {
     });
 
     fireEvent.click(screen.getByLabelText('Pause when Focus Timer stops'));
-    fireEvent.click(screen.getByRole('button', { name: 'Play Soundscape' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Playing in Background',
+      'Playing',
     );
 
     act(() => {
@@ -188,7 +188,7 @@ describe('Ambient Focus Audio Sub-App', () => {
     });
 
     expect(screen.getByTestId('ambient-audio-status')).toHaveTextContent(
-      'Standby',
+      'Ready',
     );
   });
 });

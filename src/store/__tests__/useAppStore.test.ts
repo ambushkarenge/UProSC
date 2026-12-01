@@ -671,4 +671,24 @@ describe('useAppStore, multi-user isolation & offline persistence', () => {
       useAppStore.getState().tombstones[`habit:${habit.id}`],
     ).toBeDefined();
   });
+
+  it('isolates themePreference per user profile and marks settings dirty for sync', async () => {
+    useAppStore.getState().setThemePreference('dark');
+    expect(useAppStore.getState().themePreference).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(
+      useAppStore.getState().dirtyEntities['settings:settings'],
+    ).toBeDefined();
+
+    const userTwo = await createLocalProfileAndSwitch('Theme User Two');
+    expect(useAppStore.getState().activeUserId).toBe(userTwo.id);
+    expect(useAppStore.getState().themePreference).toBe('system');
+
+    useAppStore.getState().setThemePreference('light');
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+
+    await switchToUserProfile(DEFAULT_LOCAL_USER_ID);
+    expect(useAppStore.getState().themePreference).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
 });

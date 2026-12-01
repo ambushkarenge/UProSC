@@ -5,9 +5,12 @@ import {
   Cloud,
   CloudOff,
   LogOut,
+  Monitor,
+  Moon,
   Plus,
   RefreshCw,
   ShieldCheck,
+  Sun,
   Trash2,
   User,
   UserPlus,
@@ -29,6 +32,18 @@ import {
   syncEngine,
   useSyncStatus,
 } from '../../sync/syncEngine';
+import type { ThemePreference } from '../../types/domain';
+import { normalizeThemePreference } from '../../utils/theme';
+
+const APPEARANCE_OPTIONS: ReadonlyArray<{
+  id: ThemePreference;
+  label: string;
+  icon: typeof Sun;
+}> = [
+  { id: 'system', label: 'Auto', icon: Monitor },
+  { id: 'light', label: 'Light', icon: Sun },
+  { id: 'dark', label: 'Dark', icon: Moon },
+];
 
 type ModalFormTab = 'local' | 'login' | 'register';
 
@@ -60,6 +75,10 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
   const sessionsCount = useAppStore((s) => s.sessions.length);
   const tasksCount = useAppStore((s) => s.tasks.length);
   const habitsCount = useAppStore((s) => s.habits.length);
+  const themePreference = useAppStore((s) =>
+    normalizeThemePreference(s.themePreference),
+  );
+  const setThemePreference = useAppStore((s) => s.setThemePreference);
 
   const [registry, setRegistry] = useState<AccountRegistry>(() =>
     readAccountRegistrySync(),
@@ -117,14 +136,17 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
       );
       setFeedback({
         tone: 'info',
-        text: `Sync cooldown: wait ${secs}s before forcing another check.`,
+        text: `Please wait ${secs}s before syncing again.`,
       });
     } else if (result.error) {
       setFeedback({ tone: 'error', text: result.error });
     } else if (result.synced) {
       setFeedback({
         tone: 'success',
-        text: `Synced (${result.pushedCount} sent, ${result.pulledCount} received · rev #${result.serverRevision}).`,
+        text:
+          result.pushedCount === 0 && result.pulledCount === 0
+            ? 'Everything is up to date.'
+            : `Synced (${result.pushedCount} uploaded, ${result.pulledCount} updated).`,
       });
     }
   };
@@ -139,7 +161,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
       setLocalDisplayName('');
       setFeedback({
         tone: 'success',
-        text: `Switched to isolated local profile "${created.displayName}".`,
+        text: `Switched to "${created.displayName}".`,
       });
     } finally {
       setSubmitting(false);
@@ -156,7 +178,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
         setPassword('');
         setFeedback({
           tone: 'success',
-          text: `Signed in as @${profile.username}. Data isolated & synced.`,
+          text: `Signed in as @${profile.username}.`,
         });
       } else {
         const profile = await registerCloudAccount({
@@ -179,7 +201,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
         text:
           error instanceof Error
             ? error.message
-            : 'Authentication request failed.',
+            : 'Sign-in failed. Please try again.',
       });
     } finally {
       setSubmitting(false);
@@ -197,7 +219,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
     await removeUserProfileAndSwitch(userId);
     setFeedback({
       tone: 'info',
-      text: `Removed local workspace for "${name}".`,
+      text: `Removed profile "${name}" from this device.`,
     });
   };
 
@@ -206,7 +228,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
     await logoutActiveCloudAccount();
     setFeedback({
       tone: 'info',
-      text: 'Signed out. Your cached study data stays safely on this device.',
+      text: 'Signed out. Your study data stays safely on this device.',
     });
   };
 
@@ -233,10 +255,10 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
             </span>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Profiles &amp; Cloud Sync
+                Profiles &amp; Sync
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Strict per-user IndexedDB isolation + low-traffic delta sync
+                Keep profiles separate &amp; sync across devices
               </p>
             </div>
           </div>
@@ -265,14 +287,16 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                       : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
-                  {activeProfile.mode === 'cloud' ? 'Cloud Sync' : 'Local Only'}
+                  {activeProfile.mode === 'cloud' ? 'Cloud' : 'This Device'}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 @{activeProfile.username} ·{' '}
-                {syncStatus.pendingCount === 0
-                  ? '0 pending changes'
-                  : `${syncStatus.pendingCount} pending ${syncStatus.pendingCount === 1 ? 'change' : 'changes'}`}
+                {activeProfile.mode === 'local'
+                  ? 'Saved on this device'
+                  : syncStatus.pendingCount === 0
+                    ? 'All synced'
+                    : `${syncStatus.pendingCount} waiting to sync`}
               </p>
             </div>
 
@@ -319,8 +343,8 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                 <User className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
               {activeProfile.mode === 'cloud'
-                ? `Last sync: ${formatSyncTimestamp(syncStatus.lastSyncedAt)} (rev #${syncStatus.serverRevision})`
-                : 'Stored offline on this device in IndexedDB'}
+                ? `Last synced: ${formatSyncTimestamp(syncStatus.lastSyncedAt)}`
+                : 'Saved offline on this device'}
             </span>
             {syncStatus.lastResultSummary && activeProfile.mode === 'cloud' && (
               <span className="text-slate-600 dark:text-slate-300">
@@ -332,10 +356,42 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
           {syncStatus.status === 'auth_required' && (
             <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Session needs re-authentication. Sign in below as @
-              {activeProfile.username} to resume cloud sync.
+              Please sign in again as @{activeProfile.username} to keep syncing.
             </p>
           )}
+        </div>
+
+        {/* Appearance Theme Switcher */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50">
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            Theme
+          </span>
+          <div
+            role="group"
+            aria-label="Theme preference"
+            className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900"
+          >
+            {APPEARANCE_OPTIONS.map((option) => {
+              const Icon = option.icon;
+              const selected = themePreference === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setThemePreference(option.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    selected
+                      ? 'bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Feedback Banner */}
@@ -357,7 +413,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
         {/* Saved Profiles List */}
         <div className="mt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Device Profiles ({registry.profiles.length})
+            Profiles ({registry.profiles.length})
           </h3>
           <ul className="mt-2 space-y-1.5">
             {registry.profiles.map((profile) => {
@@ -391,7 +447,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                       </p>
                       <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                         @{profile.username} ·{' '}
-                        {profile.mode === 'cloud' ? 'Cloud' : 'Local'}
+                        {profile.mode === 'cloud' ? 'Cloud' : 'This Device'}
                       </p>
                     </div>
                   </button>
@@ -442,7 +498,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
               [
                 { id: 'local', label: 'New Local' },
                 { id: 'login', label: 'Sign In' },
-                { id: 'register', label: 'Register Cloud' },
+                { id: 'register', label: 'Create Cloud' },
               ] as const
             ).map((tab) => (
               <button
@@ -491,7 +547,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Create Isolated Local Profile
+                Create Profile
               </button>
             </form>
           ) : (
@@ -572,9 +628,9 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                       className="mt-0.5 rounded border-slate-300"
                     />
                     <span>
-                      Copy data from current local profile (
-                      <strong>{activeProfile.displayName}</strong>) into this
-                      new cloud account
+                      Copy my current study data from{' '}
+                      <strong>{activeProfile.displayName}</strong> into this
+                      account
                     </span>
                   </label>
                 )}
@@ -589,7 +645,7 @@ export function AccountSyncModal({ isOpen, onClose }: AccountSyncModalProps) {
                   ? 'Connecting…'
                   : activeFormTab === 'login'
                     ? 'Sign In & Sync'
-                    : 'Register & Enable Sync'}
+                    : 'Create Account & Sync'}
               </button>
             </form>
           )}

@@ -88,10 +88,12 @@ describe('User-Scoped Backup & Sync Diagnostics Sub-App', () => {
       screen.getByTestId('backup-active-profile-name'),
     ).toHaveTextContent('User B');
 
-    // Paste malformed JSON shows inline alert
+    // Paste malformed backup text shows inline alert
     const textarea = screen.getByLabelText(`Restore into ${userB.displayName}`);
     fireEvent.change(textarea, { target: { value: '{broken' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('Invalid JSON syntax');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'That does not look like a valid backup file.',
+    );
 
     // Paste User A's backup -> preview appears -> Merge into User B
     fireEvent.change(textarea, { target: { value: JSON.stringify(backupA) } });
@@ -149,7 +151,7 @@ describe('User-Scoped Backup & Sync Diagnostics Sub-App', () => {
       .mockImplementation(() => {});
 
     const store = useAppStore.getState();
-    const subj = store.addSubject({
+    store.addSubject({
       name: 'Algorithms',
       color: '#6366f1',
       dailyGoalMinutes: 60,
@@ -163,14 +165,16 @@ describe('User-Scoped Backup & Sync Diagnostics Sub-App', () => {
 
     render(<BackupSyncSubApp />);
     expect(screen.getByTestId('diagnostics-queue-summary')).toHaveTextContent(
-      '2 pending · 1 tombstones',
+      '2 updates · 1 removed',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect delta queue' }));
-    expect(screen.getByText(`DIRTY subject:${subj.id}`)).toBeInTheDocument();
-    expect(screen.getByText(`TOMBSTONE task:${task.id}`)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View pending changes' }),
+    );
+    expect(screen.getByText('Update · Subject')).toBeInTheDocument();
+    expect(screen.getByText('Removed · Task')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export JSON' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Backup' }));
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledTimes(1);

@@ -4,6 +4,7 @@ import {
   mergeSyncEntityEnvelopes,
 } from '../src/sync/merge';
 import type { SyncEntityEnvelope } from '../src/sync/types';
+import { normalizeThemePreference } from '../src/utils/theme';
 import { authenticateRequest } from './auth';
 import {
   type D1PreparedStatement,
@@ -75,6 +76,16 @@ function sanitizeIncomingEnvelope(
   const isDeleted = isTombstoneNewer(candidate.updatedAt, deletedAt);
   let normalizedData = isDeleted ? null : (candidate.data ?? null);
   let normalizedEntityId = candidate.entityId;
+
+  if (!isDeleted && candidate.entityType === 'settings' && normalizedData && typeof normalizedData === 'object') {
+    const rawSettings = normalizedData as unknown as Record<string, unknown>;
+    if ('themePreference' in rawSettings) {
+      normalizedData = {
+        ...rawSettings,
+        themePreference: normalizeThemePreference(rawSettings.themePreference),
+      } as SyncEntityEnvelope['data'];
+    }
+  }
 
   if (!isDeleted && candidate.entityType === 'dday' && normalizedData && typeof normalizedData === 'object') {
     const rawGoal = normalizedData as unknown as Record<string, unknown>;

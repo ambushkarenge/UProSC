@@ -174,10 +174,10 @@ export function FocusAnalytics({
                 id="analytics-heading"
                 className="text-sm font-bold text-slate-900 dark:text-white"
               >
-                Focus &amp; Day-Audit Analytics
+                Study &amp; Daily Breakdown
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Subject share, 5a–5a Day Audit timeline &amp; peak focus hours
+                Subject share, 24h timeline &amp; best study hours
               </p>
             </div>
           </div>
@@ -186,7 +186,8 @@ export function FocusAnalytics({
             id="analytics-heading"
             className="text-xs text-slate-500 dark:text-slate-400"
           >
-            Study rings &amp; streaks count Focus sessions only; Day Audit tracks your full 24h day.
+            Study goals &amp; streaks count study time only; your 24h day also
+            shows Sleep, Gym &amp; other activities.
           </p>
         )}
 
@@ -198,7 +199,7 @@ export function FocusAnalytics({
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Manual Log
+              Log Time
             </button>
           )}
           <div
@@ -233,12 +234,12 @@ export function FocusAnalytics({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
             <Activity className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
-            <span>Day Audit Breakdown</span>
+            <span>24h Breakdown</span>
           </div>
           <span className="tabular-nums text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Study: {formatDurationCompact(dayAudit.totalStudySeconds)}
             {dayAudit.totalActivitySeconds > 0
-              ? ` · Non-study: ${formatDurationCompact(dayAudit.totalActivitySeconds)}`
+              ? ` · Other: ${formatDurationCompact(dayAudit.totalActivitySeconds)}`
               : ''}
             {range === 'today' && dayAudit.totalTrackedSeconds > 0
               ? ` · Untracked: ${formatDurationCompact(dayAudit.untrackedSeconds)}`
@@ -248,8 +249,8 @@ export function FocusAnalytics({
 
         {dayAudit.totalTrackedSeconds === 0 ? (
           <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-            No study or Day-Audit entries yet. Log Focus sessions or non-study
-            blocks (Sleep, Gym, Other) to audit your 24-hour day.
+            No entries yet. Start a timer or log Study, Sleep, Gym, or other
+            activities to see your 24h day.
           </p>
         ) : (
           <>
@@ -292,7 +293,7 @@ export function FocusAnalytics({
                     </span>
                     {item.activityType === 'activity' && (
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                        Audit
+                        Activity
                       </span>
                     )}
                   </div>
@@ -315,7 +316,7 @@ export function FocusAnalytics({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
             <PieChart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
-            <span>Study Subject Breakdown</span>
+            <span>Subject Share</span>
           </div>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
             Study only
@@ -324,8 +325,8 @@ export function FocusAnalytics({
 
         {breakdown.totalSeconds === 0 ? (
           <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            No study time recorded for this range yet. Start a timer or log a
-            study block to see subject distribution.
+            No study time yet. Start a timer or log a study session to see
+            your subject breakdown.
           </p>
         ) : (
           <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row">
@@ -405,11 +406,11 @@ export function FocusAnalytics({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
             <Clock className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
-            <span>Day-Audit Timeline (5:00 AM – 5:00 AM)</span>
+            <span>Daily Timeline</span>
           </div>
           <span className="tabular-nums text-[11px] font-medium text-slate-500 dark:text-slate-400">
             {timelineBlocks.length}{' '}
-            {timelineBlocks.length === 1 ? 'block' : 'blocks'}
+            {timelineBlocks.length === 1 ? 'entry' : 'entries'}
             {hasActivityBlocksOnTimeline ? ' · dashed = non-study' : ''}
           </span>
         </div>
@@ -418,7 +419,7 @@ export function FocusAnalytics({
           viewBox="0 0 480 48"
           className="mt-3 h-12 w-full overflow-visible"
           role="img"
-          aria-label={`Daily timeline with ${timelineBlocks.length} blocks`}
+          aria-label={`Daily timeline with ${timelineBlocks.length} entries`}
         >
           {/* 24h track */}
           <rect
@@ -456,7 +457,7 @@ export function FocusAnalytics({
                 data-testid={`timeline-block-${block.id}`}
               >
                 <title>
-                  {`${block.subjectName}${isAudit ? ' [Day Audit]' : ''}: ${formatLocalTimeHm(block.startTime)} – ${formatLocalTimeHm(block.endTime)} (${formatDurationCompact(block.durationSeconds)})`}
+                  {`${block.subjectName}${isAudit ? ' [Activity]' : ''}: ${formatLocalTimeHm(block.startTime)} – ${formatLocalTimeHm(block.endTime)} (${formatDurationCompact(block.durationSeconds)})`}
                 </title>
               </rect>
             );
@@ -501,11 +502,11 @@ export function FocusAnalytics({
       <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Peak Focus Hours
+            Best Study Hours
           </span>
           {peakHours.peakBucket ? (
             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-              Peak: {peakHours.peakBucket.rangeLabel} (
+              Best: {peakHours.peakBucket.rangeLabel} (
               {formatDurationCompact(peakHours.peakBucket.seconds)})
             </span>
           ) : (
@@ -578,10 +579,10 @@ export function FocusAnalytics({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
               {range === 'today'
-                ? `Today's Logged Entries (${rangeEntries.length})`
+                ? `Today's Entries (${rangeEntries.length})`
                 : range === '7d'
-                  ? `Last 7 Days Entries (${rangeEntries.length})`
-                  : `All Logged Entries (${rangeEntries.length})`}
+                  ? `Last 7 Days (${rangeEntries.length})`
+                  : `All Entries (${rangeEntries.length})`}
             </h3>
             {rangeEntries.length > 8 && (
               <button
@@ -610,7 +611,7 @@ export function FocusAnalytics({
                     </span>
                     {!isStudy && (
                       <span className="rounded-full bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
-                        Day Audit
+                        Activity
                       </span>
                     )}
                     {isStudy && session.source === 'manual' && (

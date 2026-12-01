@@ -244,10 +244,10 @@ export function TimerTab() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-500/20 dark:text-rose-300">
               <TimerIcon className="h-3 w-3" aria-hidden="true" />
-              Timer Workspace
+              Focus
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              Study Day: {formatLogicalDateShort(logicalDate)}
+              Today · {formatLogicalDateShort(logicalDate)}
             </span>
             <span
               data-testid="timer-status-pill"
@@ -299,7 +299,7 @@ export function TimerTab() {
               className="h-3.5 w-3.5 text-sky-500"
               aria-hidden="true"
             />
-            <span>Analytics / Day Audit</span>
+            <span>Analytics</span>
           </button>
         </div>
       </div>
@@ -317,8 +317,8 @@ export function TimerTab() {
             <p className="font-semibold">
               {completionNotice
                 ? completionNotice.goalJustReached
-                  ? `Goal hit! Logged ${formatDurationCompact(completionNotice.durationSeconds)} to ${noticeSubjectName} — Ring 1 closed!`
-                  : `Saved ${formatDurationCompact(completionNotice.durationSeconds)} focus session to ${noticeSubjectName}.`
+                  ? `Goal hit! Logged ${formatDurationCompact(completionNotice.durationSeconds)} to ${noticeSubjectName} — Daily focus goal complete!`
+                  : `Saved ${formatDurationCompact(completionNotice.durationSeconds)} study session to ${noticeSubjectName}.`
                 : manualLogBanner}
             </p>
           </div>
@@ -628,9 +628,9 @@ export function TimerTab() {
       <ModalDialog
         isOpen={goalsModalOpen}
         onClose={() => setGoalsModalOpen(false)}
-        ariaLabel="D-Day Goals"
-        title="D-Day Goals"
-        subtitle="Exam countdowns & cumulative study targets"
+        ariaLabel="Countdown Goals"
+        title="Countdown Goals"
+        subtitle="Exam countdowns & study hour targets"
         icon={
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
             <CalendarClock className="h-4 w-4" aria-hidden="true" />
@@ -643,9 +643,9 @@ export function TimerTab() {
       <ModalDialog
         isOpen={analyticsModalOpen}
         onClose={() => setAnalyticsModalOpen(false)}
-        ariaLabel="Focus and Day-Audit Analytics"
-        title="Focus & Day-Audit Analytics"
-        subtitle="Study share, 5:00 AM – 5:00 AM Day Audit timeline & peak focus hours"
+        ariaLabel="Study and Daily Breakdown Analytics"
+        title="Study & Daily Breakdown"
+        subtitle="Subject share, 24h timeline & best study hours"
         maxWidthClass="max-w-2xl"
         icon={
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400">

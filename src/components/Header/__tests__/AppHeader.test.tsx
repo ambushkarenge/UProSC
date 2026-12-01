@@ -189,7 +189,7 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
       screen.getByRole('dialog', { name: 'Accounts and cloud sync' }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Register Cloud' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Create Cloud' }));
     fireEvent.change(screen.getByLabelText('Username'), {
       target: { value: 'alice' },
     });
@@ -204,7 +204,7 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
     fireEvent.click(copyCheckbox);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Register & Enable Sync' }),
+      screen.getByRole('button', { name: 'Create Account & Sync' }),
     );
 
     await waitFor(() => {
@@ -218,5 +218,30 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
       '/api/auth/register',
       expect.anything(),
     );
+  });
+
+  it('switches between Light, Dark, and Auto theme modes from the header and updates root classes', () => {
+    render(<AppHeader />);
+
+    const themeBtn = screen.getByTestId('theme-switcher-button');
+    fireEvent.click(themeBtn);
+    expect(
+      screen.getByRole('dialog', { name: 'Theme mode' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(useAppStore.getState().themePreference).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.classList.contains('light')).toBe(false);
+
+    fireEvent.click(themeBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    expect(useAppStore.getState().themePreference).toBe('light');
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    fireEvent.click(themeBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+    expect(useAppStore.getState().themePreference).toBe('system');
   });
 });

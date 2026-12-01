@@ -17,10 +17,12 @@ import type {
   SyncEntityType,
   SyncTombstone,
   TaskPriority,
+  ThemePreference,
   TodoTask,
   UserProfile,
   UserSettingsData,
 } from '../../types/domain';
+import { normalizeThemePreference } from '../../utils/theme';
 
 export const BACKUP_FORMAT = 'uprosc-user-backup' as const;
 export const BACKUP_VERSION = 1 as const;
@@ -34,6 +36,7 @@ export interface UProSCUserBackupData {
   dailyStudyGoalMinutes: number;
   soundEnabled: boolean;
   lastSelectedSubjectId: string | null;
+  themePreference?: ThemePreference;
   settingsUpdatedAt: number;
   subjects: Subject[];
   sessions: StudySession[];
@@ -172,6 +175,7 @@ export function buildUserBackupPayload(
       dailyStudyGoalMinutes: clampGoal(collections.dailyStudyGoalMinutes),
       soundEnabled: Boolean(collections.soundEnabled),
       lastSelectedSubjectId: collections.lastSelectedSubjectId ?? null,
+      themePreference: normalizeThemePreference(collections.themePreference),
       settingsUpdatedAt: collections.settingsUpdatedAt,
       subjects: cloneJson(collections.subjects),
       sessions: cloneJson(collections.sessions),
@@ -219,18 +223,18 @@ function isRecordWithStringId(value: unknown): value is { id: string } {
 export function validateAndParseUserBackup(rawText: string): BackupParseResult {
   const trimmed = rawText.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Paste or select a UProSC JSON backup file.' };
+    return { ok: false, error: 'Paste or select a UProSC backup file.' };
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    return { ok: false, error: 'Invalid JSON syntax. Please check the backup file.' };
+    return { ok: false, error: 'That does not look like a valid backup file.' };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Backup root must be a JSON object.' };
+    return { ok: false, error: 'This backup file is not in a supported format.' };
   }
 
   const candidate = parsed as Partial<UProSCUserBackup>;
@@ -247,7 +251,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
     };
   }
   if (!candidate.data || typeof candidate.data !== 'object') {
-    return { ok: false, error: 'Backup payload is missing the "data" object.' };
+    return { ok: false, error: 'This backup file is missing your saved data.' };
   }
 
   const data = candidate.data as Partial<UProSCUserBackupData>;
@@ -260,7 +264,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
     return {
       ok: false,
       error:
-        'Backup is missing required collections (subjects, sessions, tasks, or habits).',
+        'This backup file is missing required study items (subjects, logs, tasks, or habits).',
     };
   }
 
@@ -435,6 +439,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
         typeof data.lastSelectedSubjectId === 'string'
           ? data.lastSelectedSubjectId
           : null,
+      themePreference: normalizeThemePreference(data.themePreference),
       settingsUpdatedAt:
         typeof data.settingsUpdatedAt === 'number' &&
         Number.isFinite(data.settingsUpdatedAt)
@@ -475,6 +480,7 @@ function buildEnvelopesFromBackup(
     dailyStudyGoalMinutes: data.dailyStudyGoalMinutes,
     soundEnabled: data.soundEnabled,
     lastSelectedSubjectId: data.lastSelectedSubjectId,
+    themePreference: normalizeThemePreference(data.themePreference),
     updatedAt: data.settingsUpdatedAt,
   };
   if (data.settingsUpdatedAt > current.settingsUpdatedAt) {
@@ -586,7 +592,9 @@ function markDirtyChangedEntities(
     before.settingsUpdatedAt !== after.settingsUpdatedAt ||
     before.dailyStudyGoalMinutes !== after.dailyStudyGoalMinutes ||
     before.soundEnabled !== after.soundEnabled ||
-    before.lastSelectedSubjectId !== after.lastSelectedSubjectId
+    before.lastSelectedSubjectId !== after.lastSelectedSubjectId ||
+    normalizeThemePreference(before.themePreference) !==
+      normalizeThemePreference(after.themePreference)
   ) {
     mark('settings', 'settings', Math.max(after.settingsUpdatedAt, nowMs));
   }
@@ -706,6 +714,7 @@ export function applyBackupToCollections(
     dailyStudyGoalMinutes: clampGoal(data.dailyStudyGoalMinutes),
     soundEnabled: data.soundEnabled,
     lastSelectedSubjectId: data.lastSelectedSubjectId,
+    themePreference: normalizeThemePreference(data.themePreference),
     settingsUpdatedAt: Math.max(data.settingsUpdatedAt, nowMs),
     subjects,
     sessions,

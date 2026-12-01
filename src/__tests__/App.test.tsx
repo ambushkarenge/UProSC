@@ -31,7 +31,10 @@ describe('UProSC Phase 1 App Shell', () => {
       screen.getByLabelText('Daily activity rings summary'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Open app launcher' }),
+      screen.getByRole('button', { name: 'Theme' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open tools' }),
     ).toBeInTheDocument();
   });
 
@@ -45,37 +48,37 @@ describe('UProSC Phase 1 App Shell', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
     expect(
       screen.getByRole('heading', {
-        name: 'Daily Tasks, Multi-Day Split & Calendar',
+        name: 'Tasks & Calendar',
       }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
     expect(
       screen.getByRole('heading', {
-        name: 'Daily Habits, Streaks & 5-Step Heatmap',
+        name: 'Daily Habits & Streaks',
       }),
     ).toBeInTheDocument();
   });
 
-  it('toggles the 9-dot app launcher popover and opens a sub-app without affecting the active tab', async () => {
+  it('toggles the study tools popover and opens a tool without affecting the active tab', async () => {
     render(<App />);
 
     const launcherButton = screen.getByRole('button', {
-      name: 'Open app launcher',
+      name: 'Open tools',
     });
     expect(launcherButton).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(launcherButton);
     expect(launcherButton).toHaveAttribute('aria-expanded', 'true');
     expect(
-      screen.getByRole('dialog', { name: 'Sub-App Launcher' }),
+      screen.getByRole('dialog', { name: 'Study Tools' }),
     ).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Ambient Focus Audio/i }),
+      screen.getByRole('button', { name: /Focus Sounds/i }),
     );
     expect(
-      await screen.findByRole('dialog', { name: 'Ambient Focus Audio' }),
+      await screen.findByRole('dialog', { name: 'Focus Sounds' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Focus Timer' }),
@@ -83,7 +86,7 @@ describe('UProSC Phase 1 App Shell', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(
-      screen.queryByRole('dialog', { name: 'Ambient Focus Audio' }),
+      screen.queryByRole('dialog', { name: 'Focus Sounds' }),
     ).not.toBeInTheDocument();
     expect(launcherButton).toHaveAttribute('aria-expanded', 'false');
   });

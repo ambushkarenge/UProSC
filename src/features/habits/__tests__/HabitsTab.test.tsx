@@ -27,9 +27,9 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
 
-    expect(screen.getByText('Study Day: Nov 29')).toBeInTheDocument();
+    expect(screen.getByText('Today · Nov 29')).toBeInTheDocument();
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
-      'Ring 3: 0/0 (0%)',
+      'Habits: 0/0 (0%)',
     );
     expect(
       screen.getByTestId('productivity-score-value'),
@@ -39,17 +39,17 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     fireEvent.click(screen.getByRole('button', { name: '+ Morning Review' }));
     expect(useAppStore.getState().habits).toHaveLength(1);
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
-      'Ring 3: 0/1 (0%)',
+      'Habits: 0/1 (0%)',
     );
 
-    // Check off today (2026-11-29) -> Ring 3 hits 100% and Score hits 20
+    // Check off today (2026-11-29) -> Habits hits 100% and Score hits 20
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Mark "Morning Review" complete',
       }),
     );
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
-      'Ring 3: 1/1 (100%)',
+      'Habits: 1/1 (100%)',
     );
     expect(
       screen.getByTestId('productivity-score-value'),
@@ -98,13 +98,13 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     );
     expect(useAppStore.getState().habits[0].name).toBe('Anki Recall');
 
-    // Archive habit -> moves out of active list & Ring 3 returns to 0/0 (0%)
+    // Archive habit -> moves out of active list & Habits returns to 0/0 (0%)
     fireEvent.click(
       screen.getByRole('button', { name: 'Archive habit Anki Recall' }),
     );
     expect(useAppStore.getState().habits[0].archived).toBe(true);
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
-      'Ring 3: 0/0 (0%)',
+      'Habits: 0/0 (0%)',
     );
 
     // Show archived -> Restore -> Delete

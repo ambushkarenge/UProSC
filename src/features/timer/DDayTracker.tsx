@@ -31,7 +31,7 @@ interface GoalFormValues {
 const HOURS_MIN = 0;
 const HOURS_MAX = 5000;
 const HOURS_RANGE_ERROR =
-  'Enter 0–5000 hours (use 0 for a date-only milestone).';
+  'Enter 0–5000 hours (0 = date only).';
 
 function DDayGoalForm({
   initial,
@@ -67,7 +67,7 @@ function DDayGoalForm({
     const trimmed = title.trim();
     const hoursCheck = validateHours(targetHoursDraft);
 
-    setTitleError(trimmed ? null : 'Enter a milestone or exam title.');
+    setTitleError(trimmed ? null : 'Enter an exam or goal name.');
     setDateError(targetDate ? null : 'Choose a target date.');
     setHoursError(hoursCheck.ok ? null : hoursCheck.error);
 
@@ -92,7 +92,7 @@ function DDayGoalForm({
       <div className="space-y-2.5">
         <label className="block">
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Milestone / Exam Title
+            Exam or Goal Name
           </span>
           <input
             type="text"
@@ -105,7 +105,7 @@ function DDayGoalForm({
             }}
             onBlur={() => {
               if (!title.trim()) {
-                setTitleError('Enter a milestone or exam title.');
+                setTitleError('Enter an exam or goal name.');
               }
             }}
             placeholder="e.g. Finals Week"
@@ -152,7 +152,7 @@ function DDayGoalForm({
 
           <label className="block">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-              Target Study Hours (0 = date-only)
+              Study Hours Goal (0 = date only)
             </span>
             <input
               type="number"
@@ -192,7 +192,7 @@ function DDayGoalForm({
             onChange={(e) => setIsMain(e.target.checked)}
             className="h-3.5 w-3.5 rounded border-slate-300 text-amber-500 focus:ring-amber-500"
           />
-          <span>Set as Main D-Day (Primary Goal)</span>
+          <span>Star as Primary Goal</span>
         </label>
       </div>
 
@@ -284,10 +284,10 @@ export function DDayTracker({
                 id="dday-heading"
                 className="text-sm font-bold text-slate-900 dark:text-white"
               >
-                D-Day Goals
+                Countdown Goals
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Countdown milestones &amp; cumulative study targets
+                Exam countdowns &amp; study hour targets
               </p>
             </div>
           </div>
@@ -296,7 +296,7 @@ export function DDayTracker({
             id="dday-heading"
             className="text-xs text-slate-500 dark:text-slate-400"
           >
-            Star one goal as your Main D-Day, or use 0h for date-only milestones.
+            Star your primary goal, or enter 0h for a date-only countdown.
           </p>
         )}
 
@@ -329,8 +329,8 @@ export function DDayTracker({
 
       {goalProgressList.length === 0 ? (
         <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-400">
-          Add an exam or milestone date with optional cumulative study hours (or
-          set <strong>0 hours</strong> for a date-only countdown).
+          Add an exam or goal date with optional study hours (or enter{' '}
+          <strong>0 hours</strong> for a date-only countdown).
         </p>
       ) : (
         <ul className="mt-3 space-y-2.5">
@@ -370,12 +370,12 @@ export function DDayTracker({
                       {isMain && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
                           <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-                          Main D-Day
+                          Primary
                         </span>
                       )}
                       {!progress.hasStudyTarget && (
                         <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          Date Milestone
+                          Date Only
                         </span>
                       )}
                     </div>
@@ -403,11 +403,11 @@ export function DDayTracker({
                         onClick={() => setMainDDayGoal(isMain ? null : goal.id)}
                         aria-label={
                           isMain
-                            ? `Unset ${goal.title} as main D-Day`
-                            : `Set ${goal.title} as main D-Day`
+                            ? `Unstar ${goal.title} as primary goal`
+                            : `Star ${goal.title} as primary goal`
                         }
                         aria-pressed={isMain}
-                        title={isMain ? 'Main D-Day goal' : 'Set as Main D-Day'}
+                        title={isMain ? 'Primary goal' : 'Set as primary goal'}
                         className={`rounded-lg p-1.5 transition ${
                           isMain
                             ? 'bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-300'

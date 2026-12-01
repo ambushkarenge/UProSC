@@ -10,6 +10,7 @@ import type {
   TodoTask,
   UserSettingsData,
 } from '../types/domain';
+import { normalizeThemePreference } from '../utils/theme';
 import type {
   MergeableAppCollections,
   SyncEntityEnvelope,
@@ -222,6 +223,7 @@ function findEntityInCollections(
         dailyStudyGoalMinutes: collections.dailyStudyGoalMinutes,
         soundEnabled: collections.soundEnabled,
         lastSelectedSubjectId: collections.lastSelectedSubjectId ?? null,
+        themePreference: normalizeThemePreference(collections.themePreference),
         updatedAt: collections.settingsUpdatedAt,
       };
       return {
@@ -557,6 +559,14 @@ export function applyRemoteEnvelopesToCollections(
           next.soundEnabled = settings.soundEnabled;
           if ('lastSelectedSubjectId' in settings) {
             next.lastSelectedSubjectId = settings.lastSelectedSubjectId ?? null;
+          }
+          if (
+            'themePreference' in settings &&
+            settings.themePreference !== undefined
+          ) {
+            next.themePreference = normalizeThemePreference(
+              settings.themePreference,
+            );
           }
           next.settingsUpdatedAt = merged.updatedAt;
         }

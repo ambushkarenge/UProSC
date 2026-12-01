@@ -70,10 +70,10 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
                       : 'bg-slate-400'
                   }`}
                 />
-                {audio.isPlaying ? 'Playing in Background' : 'Standby'}
+                {audio.isPlaying ? 'Playing' : 'Ready'}
               </span>
               <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                100% Offline Web Audio
+                Works Offline
               </span>
             </div>
 
@@ -98,12 +98,12 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
             {audio.isPlaying ? (
               <>
                 <Pause className="h-4 w-4" aria-hidden="true" />
-                Pause Audio
+                Pause
               </>
             ) : (
               <>
                 <Play className="h-4 w-4" aria-hidden="true" />
-                Play Soundscape
+                Play
               </>
             )}
           </button>
@@ -130,7 +130,7 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
               ) : (
                 <Volume2 className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
               )}
-              Master Volume
+              Volume
             </label>
             <span
               data-testid="ambient-volume-value"
@@ -147,7 +147,7 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
             max={100}
             step={5}
             value={volumePercent}
-            aria-label="Ambient audio volume"
+            aria-label="Focus sounds volume"
             onChange={(event) =>
               ambientAudioEngine.setVolume(Number(event.target.value) / 100)
             }
@@ -187,14 +187,19 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
         </div>
       </section>
 
-      {/* Soundscape Presets Grid */}
-      <section aria-label="Soundscape presets">
+      {/* Sound Presets Grid */}
+      <section aria-label="Focus sound presets">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Synthesized Soundscapes
+            Focus Sounds
           </h4>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            Timer: {timerStatus}
+            Timer:{' '}
+            {timerStatus === 'running'
+              ? 'Focusing'
+              : timerStatus === 'paused'
+                ? 'Paused'
+                : 'Ready'}
           </span>
         </div>
 
@@ -241,9 +246,8 @@ export function AmbientAudioSubApp(_props: SubAppComponentProps) {
       </section>
 
       <p className="rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-[11px] leading-relaxed text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-        Audio is synthesized locally on-device with the Web Audio API (no
-        streaming network traffic). Closing this panel keeps sound playing on
-        top of your Focus Timer, To-Do, or Habits tabs.
+        Plays directly on your device with no internet needed, and keeps
+        playing when you close this panel.
       </p>
     </div>
   );

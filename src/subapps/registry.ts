@@ -15,10 +15,10 @@ const BackupSyncSubApp = lazy(() => import('./backup-sync/BackupSyncSubApp'));
 export const SUBAPP_REGISTRY: readonly SubAppDefinition[] = [
   {
     id: 'ambient-audio',
-    name: 'Ambient Focus Audio',
+    name: 'Focus Sounds',
     icon: Headphones,
     description:
-      'Offline Web Audio brown/pink noise, steady rain, and focus drone that keep playing when closed.',
+      'Calm rain, background noise, and focus tones that keep playing when closed.',
     component: AmbientAudioSubApp,
     badge: 'Audio',
     accentClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
@@ -26,14 +26,14 @@ export const SUBAPP_REGISTRY: readonly SubAppDefinition[] = [
   },
   {
     id: 'backup-sync',
-    name: 'Backup & Sync Diagnostics',
+    name: 'Backup & Data',
     icon: Database,
     description:
-      'User-scoped JSON export/restore plus sync queue, tombstones, and offline PWA diagnostics.',
+      'Download or restore your study data and check your sync status.',
     component: BackupSyncSubApp,
     badge: 'Data',
     accentClass: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-    keywords: ['backup', 'export', 'import', 'json', 'restore', 'sync', 'diagnostics', 'conflict'],
+    keywords: ['backup', 'export', 'import', 'restore', 'sync', 'data', 'status'],
   },
 ] as const;
 

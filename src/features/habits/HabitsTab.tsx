@@ -151,10 +151,10 @@ export function HabitsTab() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-500/20 dark:text-sky-300">
               <Flame className="h-3 w-3" aria-hidden="true" />
-              Habits Workspace
+              Habits
             </span>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              Study Day: {formatLogicalDateShort(todayLogicalDate)}
+              Today · {formatLogicalDateShort(todayLogicalDate)}
             </span>
             <span
               data-testid="habits-ring3-pill"
@@ -164,11 +164,11 @@ export function HabitsTab() {
                   : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
-              Ring 3: {ring3.displayValue} ({ring3.percentage}%)
+              Habits: {ring3.displayValue} ({ring3.percentage}%)
             </span>
           </div>
           <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-            Daily Habits, Streaks &amp; 5-Step Heatmap
+            Daily Habits &amp; Streaks
           </h1>
         </div>
 
@@ -220,7 +220,7 @@ export function HabitsTab() {
               {overallSummary.completedTodayCount}/{overallSummary.activeCount}
             </span>
             <span className="text-xs font-semibold tabular-nums text-sky-600 dark:text-sky-400">
-              {ring3.percentage}% Ring 3
+              {ring3.percentage}% Today
             </span>
           </div>
         </div>
@@ -254,9 +254,9 @@ export function HabitsTab() {
               }`}
             >
               {overallSummary.overallStreakAtRisk
-                ? 'Due before 5 AM'
+                ? 'Do today'
                 : overallSummary.completedTodayCount > 0
-                  ? 'Locked in today'
+                  ? 'Done today'
                   : 'Start today'}
             </span>
           </div>
@@ -296,13 +296,13 @@ export function HabitsTab() {
                     Today&apos;s Habits
                   </h2>
                   <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                    Feeds Ring 3
+                    Today&apos;s Goal
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {activeHabits.length === 0
-                    ? 'Add daily habits to light up Ring 3 and your consistency grid.'
-                    : `${overallSummary.completedTodayCount} of ${activeHabits.length} completed · resets at 5:00 AM`}
+                    ? 'Add daily habits to build streaks and fill your grid.'
+                    : `${overallSummary.completedTodayCount} of ${activeHabits.length} done today`}
                 </p>
               </div>
             </div>

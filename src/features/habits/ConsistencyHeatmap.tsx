@@ -112,7 +112,7 @@ export function ConsistencyHeatmap({
           </span>
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Consistency Heatmap
+              Habit Grid
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {selectedHabit
@@ -299,16 +299,15 @@ export function ConsistencyHeatmap({
         </div>
       </div>
 
-      {/* 5-Step Intensity Legend */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-        <span>5-step consistency scale (0% – 100%)</span>
+      {/* Visual Intensity Legend */}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-[11px] text-slate-500 dark:text-slate-400">
         <div className="flex items-center gap-1.5">
           <span>Less</span>
           {([0, 1, 2, 3, 4] as const).map((step) => (
             <span
               key={step}
               data-testid={`heatmap-legend-step-${step}`}
-              title={`Step ${step}: ${LEVEL_LABELS[step]}`}
+              title={`${LEVEL_LABELS[step]} done`}
               style={
                 selectedHabit && step === 4
                   ? { backgroundColor: selectedHabit.color }

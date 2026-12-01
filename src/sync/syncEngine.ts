@@ -215,7 +215,7 @@ export class SyncEngine {
       this.setUserRuntimeStatus(
         profile.id,
         'auth_required',
-        'Session expired or belongs to another account. Sign in again to sync.',
+        'Please sign in again to keep syncing.',
       );
       return {
         synced: false,
@@ -231,7 +231,7 @@ export class SyncEngine {
         profile.id,
         'offline',
         null,
-        'Offline — changes saved locally',
+        'Offline — saved on this device',
       );
       return {
         synced: false,
@@ -338,7 +338,7 @@ export class SyncEngine {
             userId,
             'synced',
             null,
-            'Up to date (0 changes)',
+            'Up to date',
           );
           return {
             synced: true,
@@ -365,7 +365,7 @@ export class SyncEngine {
       const summary =
         changes.length === 0 && response.entities.length === 0
           ? 'Up to date'
-          : `Synced (${changes.length} sent, ${response.entities.length} received)`;
+          : `Synced (${changes.length} uploaded, ${response.entities.length} updated)`;
 
       this.setUserRuntimeStatus(userId, 'synced', null, summary);
       return {

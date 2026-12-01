@@ -8,6 +8,7 @@ import type {
   Subject,
   SyncEntityType,
   SyncTombstone,
+  ThemePreference,
   TodoTask,
   UserSettingsData,
 } from '../types/domain';
@@ -78,6 +79,7 @@ export interface MergeableAppCollections {
   dailyStudyGoalMinutes: number;
   soundEnabled: boolean;
   lastSelectedSubjectId: string | null;
+  themePreference?: ThemePreference;
   settingsUpdatedAt: number;
   subjects: Subject[];
   sessions: StudySession[];

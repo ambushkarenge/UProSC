@@ -20,10 +20,8 @@ describe('Sub-App Plugin Registry', () => {
       expect(app.component).toBeDefined();
     }
 
-    expect(getSubAppById('ambient-audio')?.name).toBe('Ambient Focus Audio');
-    expect(getSubAppById('backup-sync')?.name).toBe(
-      'Backup & Sync Diagnostics',
-    );
+    expect(getSubAppById('ambient-audio')?.name).toBe('Focus Sounds');
+    expect(getSubAppById('backup-sync')?.name).toBe('Backup & Data');
     expect(getSubAppById('non-existent')).toBeUndefined();
     expect(getSubAppById(null)).toBeUndefined();
   });

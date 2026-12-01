@@ -61,10 +61,10 @@ export function FullScreenClock({
 
   const wakeLabel =
     wakeLock.status === 'active'
-      ? 'Screen Awake'
+      ? 'Screen On'
       : wakeLock.status === 'unsupported'
-        ? 'CSS Full-Screen'
-        : 'Wake Lock Standby';
+        ? 'Full-Screen'
+        : 'Auto-Sleep Standby';
 
   return (
     <div
@@ -210,7 +210,7 @@ export function FullScreenClock({
 
       {/* Footer Daily Goal Strip */}
       <div className="mx-auto flex w-full max-w-5xl items-center justify-center text-xs font-medium text-slate-500 dark:text-slate-400">
-        Ring 1 Today: {focusRing.detailText}
+        Today&apos;s Focus: {focusRing.detailText}
       </div>
     </div>
   );
