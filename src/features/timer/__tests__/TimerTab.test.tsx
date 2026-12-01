@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../App';
 import { useAppStore } from '../../../store/useAppStore';
+import { ambientAudioEngine } from '../../../subapps/ambient-audio/ambientAudioEngine';
 import { TimerTab } from '../TimerTab';
 
 describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audit & Modals', () => {
@@ -20,11 +21,13 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 26, 14, 0, 0));
+    ambientAudioEngine.resetForTests();
     localStorage.clear();
     useAppStore.getState().resetAllData();
   });
 
   afterEach(() => {
+    ambientAudioEngine.resetForTests();
     cleanup();
     vi.useRealTimers();
     if (originalWakeLockDescriptor) {
@@ -77,8 +80,14 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     );
     expect(screen.getByTestId('timer-status-pill')).toHaveTextContent('Ready');
 
-    // Edit subject
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Biology' }));
+    // Edit subject via 44x44px ⋯ overflow menu
+    const moreBiologyBtn = screen.getByRole('button', {
+      name: 'More actions for Biology',
+    });
+    expect(moreBiologyBtn.className).toContain('min-h-[44px]');
+    expect(moreBiologyBtn.className).toContain('min-w-[44px]');
+    fireEvent.click(moreBiologyBtn);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Biology' }));
     const nameInput = screen.getByDisplayValue('Biology');
     fireEvent.change(nameInput, { target: { value: 'Cell Biology' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -86,7 +95,10 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
 
     // Archive and restore
     fireEvent.click(
-      screen.getByRole('button', { name: 'Archive Cell Biology' }),
+      screen.getByRole('button', { name: 'More actions for Cell Biology' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Archive Cell Biology' }),
     );
     expect(useAppStore.getState().subjects[0].archived).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Show Archived (1)' }));
@@ -95,9 +107,29 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     );
     expect(useAppStore.getState().subjects[0].archived).toBe(false);
 
-    // Delete
+    // Delete via ⋯ menu requires confirmation (Cancel aborts, Confirm deletes)
     fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Cell Biology' }),
+      screen.getByRole('button', { name: 'More actions for Cell Biology' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Delete Cell Biology' }),
+    );
+    expect(
+      screen.getByRole('alertdialog', { name: 'Confirm delete Cell Biology' }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel deleting Cell Biology' }),
+    );
+    expect(useAppStore.getState().subjects).toHaveLength(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Cell Biology' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Delete Cell Biology' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm delete Cell Biology' }),
     );
     expect(useAppStore.getState().subjects).toHaveLength(0);
   });
@@ -153,8 +185,16 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     render(<App />);
     expect(useAppStore.getState().activeTimer.subjectId).toBe(subjectId);
 
-    // Delete Mathematics subject -> historical session still shows "Mathematics" in Analytics modal!
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Mathematics' }));
+    // Delete Mathematics subject via ⋯ menu + confirm -> historical session still shows "Mathematics" in Analytics modal!
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Mathematics' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Delete Mathematics' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm delete Mathematics' }),
+    );
     expect(useAppStore.getState().subjects).toHaveLength(0);
     expect(useAppStore.getState().sessions).toHaveLength(1);
 
@@ -340,7 +380,10 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
       'Coding',
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Move Coding up' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Coding' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move Coding up' }));
     expect(useAppStore.getState().subjects.map((s) => s.name)).toEqual([
       'Coding',
       'Mathematics',
@@ -462,5 +505,81 @@ describe('TimerTab — Phase 3 & 3C Focus Timer, Subjects, Multi-Goals, Day-Audi
     expect(
       screen.getByTestId('productivity-score-value'),
     ).toHaveTextContent('45');
+  });
+
+  it('supports inline Focus Sounds toggle, scrollable single-row subject strip, and >= 10s Discard confirm + Undo on TimerTab and FullScreenClock', async () => {
+    render(<TimerTab />);
+
+    // Single-row horizontally scrollable subject bar (non-wrapping)
+    const strip = screen.getByTestId('subject-selector-strip');
+    expect(strip.className).toContain('flex-nowrap');
+    expect(strip.className).toContain('overflow-x-auto');
+
+    // Start stopwatch, advance 15s, confirm Discard on FullScreenClock, then Undo
+    fireEvent.click(screen.getByRole('button', { name: 'Start Focus' }));
+    act(() => {
+      vi.advanceTimersByTime(15000);
+    });
+    expect(screen.getByTestId('timer-clock-readout')).toHaveTextContent(
+      '00:15',
+    );
+
+    // Clicking Discard at >= 10s requires confirmation (Keep cancels cleanly)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Discard active session' }),
+    );
+    expect(
+      screen.getByRole('group', { name: 'Confirm discard session' }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Keep active session' }),
+    );
+    expect(useAppStore.getState().activeTimer.status).toBe('running');
+
+    // Open FullScreenClock and test Discard confirm + Undo right inside FullScreenClock
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open full-screen focus clock' }),
+    );
+    const fsDialog = screen.getByRole('dialog', {
+      name: 'Full-screen focus clock',
+    });
+    fireEvent.click(
+      within(fsDialog).getByRole('button', { name: 'Discard active session' }),
+    );
+    fireEvent.click(
+      within(fsDialog).getByRole('button', {
+        name: 'Confirm discard session',
+      }),
+    );
+    expect(useAppStore.getState().activeTimer.status).toBe('idle');
+    expect(
+      within(fsDialog).getByTestId('timer-discard-undo-banner'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(fsDialog).getByRole('button', { name: 'Undo discard session' }),
+    );
+    expect(useAppStore.getState().activeTimer.status).toBe('paused');
+    expect(
+      within(fsDialog).getByTestId('fullscreen-clock-readout'),
+    ).toHaveTextContent('00:15');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    // Inline Focus Sounds Headphones toggle opens controls non-interruptingly
+    vi.useRealTimers();
+    fireEvent.click(screen.getByTestId('timer-focus-sounds-button'));
+    const soundsDialog = await screen.findByRole('dialog', {
+      name: 'Focus Sounds',
+    });
+    expect(soundsDialog).toBeInTheDocument();
+    const playSoundsBtn = await within(soundsDialog).findByRole('button', {
+      name: 'Play',
+    });
+    fireEvent.click(playSoundsBtn);
+    expect(
+      screen.getByTestId('timer-audio-active-dot'),
+    ).toBeInTheDocument();
+    expect(useAppStore.getState().activeTimer.status).toBe('paused');
   });
 });

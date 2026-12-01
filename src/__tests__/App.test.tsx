@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { useAppStore } from '../store/useAppStore';
@@ -69,12 +75,13 @@ describe('UProSC Phase 1 App Shell', () => {
     render(<App />);
 
     fireEvent.click(screen.getByTestId('account-sync-pill'));
-    expect(
-      screen.getByRole('dialog', { name: 'Accounts and cloud sync' }),
-    ).toBeInTheDocument();
+    const accountDialog = screen.getByRole('dialog', {
+      name: 'Accounts and cloud sync',
+    });
+    expect(accountDialog).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: /Focus Sounds/i }),
+      within(accountDialog).getByRole('button', { name: /Focus Sounds/i }),
     );
     expect(
       await screen.findByRole('dialog', { name: 'Focus Sounds' }),

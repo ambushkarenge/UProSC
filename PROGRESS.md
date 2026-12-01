@@ -1,6 +1,6 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 7B Complete — Paused Before Phase 7C** (waiting for user's go-ahead for **Phase 7C**).  
+**Current Status:** **Phase 7C Complete — Paused Before Phase 7D** (waiting for user's go-ahead for **Phase 7D**).  
 **Last Updated:** 2026-12-01
 
 ---
@@ -85,11 +85,17 @@
   - Updated `src/features/timer/TimerTab.tsx`, `src/features/todo/TodoTab.tsx`, and `src/features/habits/HabitsTab.tsx` (collapsed oversized top intro banner cards into compact single-row symbol-led status strips)
   - Tests updated: `src/components/Header/__tests__/AppHeader.test.tsx` (narrow `320px` single-row header, click-only popover, Option 1A modal tools launch), `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`, `src/features/todo/__tests__/TodoTab.test.tsx`, and `src/features/habits/__tests__/HabitsTab.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted, Next.js `.gitignore` replaced, and standalone `src/components/SubAppHost/AppLauncherPopover.tsx` removed (relocated to `AccountSyncModal`).
-- **Verified Local Toolchain & Phase 7B Checks:**
+- **Verified Local Toolchain & Phase 7C Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`119` tests across `26` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
-  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `615.43 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+  - `npx vitest run` passing (`121` tests across `26` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
+  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `623.72 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+- **Phase 7C Implemented Files & Features:**
+  - `src/features/timer/TimerTransportControls.tsx` (shared `TimerTransportControls` & `DiscardedTimerBanner` protecting `Discard` at `elapsed >= 10s` with inline confirmation + Undo toast across both `TimerTab` and `FullScreenClock`)
+  - Updated `src/hooks/useTimestampTimer.ts` (`DISCARD_CONFIRM_THRESHOLD_MS`, `requiresDiscardConfirm`, `discardedNotice`, `undoDiscard`, `dismissDiscardedNotice` capturing StrictMode-safe paused recovery snapshot)
+  - Updated `src/features/timer/TimerTab.tsx` (inline icon-first `Headphones` **Focus Sounds** toggle + non-interrupting `ModalDialog`, single-row horizontally scrollable subject strip `flex-nowrap overflow-x-auto`, shared `TimerTransportControls` & `DiscardedTimerBanner`) and `src/features/timer/FullScreenClock.tsx`
+  - Updated `src/features/timer/SubjectManager.tsx` (`44×44px` `⋯` overflow menu housing Edit / Move Up / Move Down / Archive / Delete, outside-click & `Escape` dismissal, and `SubjectDeleteConfirmBar` Delete confirmation across active and archived subjects)
+  - Tests added/updated: `src/hooks/__tests__/useTimestampTimer.test.ts` (Discard confirmation threshold & Undo restore unit test), `src/features/timer/__tests__/TimerTab.test.tsx`, `src/__tests__/App.test.tsx`, `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, and `src/__tests__/crossPlatformLayout.test.tsx`
 
 ---
 
@@ -156,7 +162,7 @@
 - [ ] **Phase 7 (7A–7H): UX Overhaul, Reminders, Google Calendar OAuth Sync & UI Bug Fixes** *(UI Priority across all phases: `Symbol > Student Language > Developer Language`)*
   - [x] **Phase 7A:** Manual `Light / Dark / System` theme switcher + exhaustive symbol-first, plain-student-language UI overhaul across every screen/component (eliminating all developer/internal jargon; fixed `5:00 AM` rollover retained without a reset-hour setting)
   - [x] **Phase 7B (Option 1A):** Single-row `320px+` sticky header, click-only Activity Rings popover + portrait `max-h` scrolling, slim tab header strips, remove 9-dot/`⌘K` header clutter, and move Backup & Data + **"More Tools"** inside `AccountSyncModal`
-  - [ ] **Phase 7C:** Focus Sounds toggle on Timer screen, single-row scrollable subject selector, `44×44px` subject `⋯` menu + Delete confirmation, and Discard confirmation/Undo on Timer & Full-Screen Clock
+  - [x] **Phase 7C:** Focus Sounds toggle on Timer screen, single-row scrollable subject selector, `44×44px` subject `⋯` menu + Delete confirmation, and Discard confirmation/Undo on Timer & Full-Screen Clock
   - [ ] **Phase 7D:** Task due-time reminders (`reminderMinutesBefore`), in-app alarm/chime, Browser/SW notifications, and calendar file alarms (`.ics` `VALARM`)
   - [ ] **Phase 7E:** Scheduled `CalendarEvent`s (classes/exams/meetings synced via D1), two-way **Google Calendar OAuth 2.0** sync (`worker/googleCalendar.ts` + D1 `migrations/0002_calendar_events_and_google_oauth.sql`), and Calendar Import/Export
   - [ ] **Phase 7F:** Clean symbol/dot indicators on Calendar grid, Upcoming 7-Day schedule & tasks list directly below calendar, and `44×44px` task row controls
@@ -198,8 +204,9 @@
 - **2026-12-01 — Phase 7A Scope Refined & UI Priority Rule Confirmed:** Removed the customizable day-reset hour (`dayResetHour`) deliverable because the user already knows the study day resets at `5:00 AM`. Completed an exhaustive audit of all developer/internal UI jargon across `src/` and established the permanent UI hierarchy **`Symbol > Student Language > Developer Language`** in `AGENT.md`, `PLAN.md`, and `PROGRESS.md` for Phase 7A and all future phases (`7B–7H` and beyond). Remaining paused before starting Phase 7A.
 - **2026-12-01 — Phase 7A Implemented & Verified:** Built manual `Light / Dark / System` theme switcher (`src/utils/theme.ts`, `src/hooks/useThemeSync.ts`, `@custom-variant dark` in `src/index.css`, pre-paint script in `index.html`, per-user persisted & D1-synced `themePreference`, icon-first `AppHeader` Theme switcher popover, and `AccountSyncModal` Theme control); applied **`Symbol > Student Language > Developer Language`** exhaustively across every screen, modal, tool, and feedback message; added/updated unit, worker, store, sync, and 8-profile cross-platform tests (`118` tests across `26` files, 3 timezones, and `npm run build` passing).
 - **2026-12-01 — Phase 7B Implemented & Verified (Option 1A):** Locked `AppHeader.tsx` to a strict non-wrapping single row (`320px+`) with icon-first Theme + Account controls, switched Activity Rings popover to click/tap-only with portrait + short-landscape `max-h` scrolling, slimmed Tab 1/2/3 top intro bars into single compact symbol-led rows, deleted `AppLauncherPopover.tsx`, and added **Backup & Data** + **"More Tools"** inside `AccountSyncModal.tsx` (opening cleanly into `SubAppDrawer` while focus timers continue uninterrupted). Verified `npx tsc --noEmit`, `npx vitest run` (`119` tests across `26` files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
+- **2026-12-01 — Phase 7C Implemented & Verified:** Added inline `Headphones` Focus Sounds modal toggle and single-row horizontally scrollable subject bar on `TimerTab.tsx`, moved subject secondary actions into a `44×44px` `⋯` overflow menu with Delete confirmation in `SubjectManager.tsx`, and protected `Discard` (`>= 10s`) with inline confirmation + **Undo** recovery across `useTimestampTimer.ts`, `TimerTransportControls.tsx`, `TimerTab.tsx`, and `FullScreenClock.tsx`. Verified `npx tsc --noEmit`, `npx vitest run` (`121` tests across `26` files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Paused before **Phase 7C** (inline Focus Sounds toggle on `TimerTab`, single-row scrollable Subject strip, `44×44px` subject `⋯` menu + Delete confirmation, and Discard confirmation/Undo on `TimerTab` & `FullScreenClock`) — awaiting the user's explicit go-ahead to start Phase 7C.
+Paused before **Phase 7D** (task due-time reminders `reminderMinutesBefore`, deduplicated in-app alert banner + chime, Browser/Service Worker notifications, and calendar file alarms `VALARM`) — awaiting the user's explicit go-ahead to start Phase 7D.

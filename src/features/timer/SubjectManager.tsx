@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
@@ -7,6 +7,7 @@ import {
   BookOpen,
   Check,
   GripVertical,
+  MoreHorizontal,
   Pencil,
   Play,
   Plus,
@@ -227,6 +228,46 @@ function SubjectEditorForm({
   );
 }
 
+function SubjectDeleteConfirmBar({
+  subjectName,
+  onConfirm,
+  onCancel,
+}: {
+  subjectName: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label={`Confirm delete ${subjectName}`}
+      className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs dark:border-rose-800 dark:bg-rose-950/50"
+    >
+      <span className="font-medium text-rose-900 dark:text-rose-200">
+        Delete &ldquo;{subjectName}&rdquo;? Past study history stays saved.
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label={`Cancel deleting ${subjectName}`}
+          className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          aria-label={`Confirm delete ${subjectName}`}
+          className="min-h-[36px] rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white hover:bg-rose-500"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Subject CRUD manager with color swatches, archiving, per-subject daily goals,
  * and live today study totals anchored to the 5:00 AM logical study day.
@@ -252,8 +293,42 @@ export function SubjectManager({
 
   const [isAdding, setIsAdding] = useState(false);
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
+  const [openMenuSubjectId, setOpenMenuSubjectId] = useState<string | null>(
+    null,
+  );
+  const [confirmDeleteSubjectId, setConfirmDeleteSubjectId] = useState<
+    string | null
+  >(null);
   const [showArchived, setShowArchived] = useState(false);
   const [draggedSubjectId, setDraggedSubjectId] = useState<string | null>(null);
+  const openMenuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenuSubjectId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuSubjectId(null);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        openMenuContainerRef.current &&
+        !openMenuContainerRef.current.contains(target)
+      ) {
+        setOpenMenuSubjectId(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [openMenuSubjectId]);
 
   const todaySecondsBySubject = useMemo(() => {
     const map = new Map<string, number>();
@@ -315,6 +390,7 @@ export function SubjectManager({
     if (selectedSubjectId === subject.id) {
       onSelectSubject(null);
     }
+    setConfirmDeleteSubjectId(null);
   };
 
   const moveSubject = (index: number, delta: -1 | 1) => {
@@ -425,6 +501,8 @@ export function SubjectManager({
             const goalSeconds = Math.max(1, subject.dailyGoalMinutes * 60);
             const pct = Math.min(100, Math.round((secondsToday / goalSeconds) * 100));
             const canReorder = activeSubjects.length > 1;
+            const menuOpen = openMenuSubjectId === subject.id;
+            const confirmingDelete = confirmDeleteSubjectId === subject.id;
 
             return (
               <li
@@ -463,7 +541,7 @@ export function SubjectManager({
                     onClick={() =>
                       onSelectSubject(isSelected ? null : subject.id)
                     }
-                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
+                    className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
                   >
                     <span
                       className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white dark:ring-slate-900"
@@ -487,84 +565,151 @@ export function SubjectManager({
                     </div>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                    {canReorder && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={index === 0}
-                          onClick={() => moveSubject(index, -1)}
-                          aria-label={`Move ${subject.name} up`}
-                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === activeSubjects.length - 1}
-                          onClick={() => moveSubject(index, 1)}
-                          aria-label={`Move ${subject.name} down`}
-                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </>
-                    )}
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       disabled={isTimerActive}
-                      onClick={() => onStartSubject(subject.id)}
+                      onClick={() => {
+                        setOpenMenuSubjectId(null);
+                        onStartSubject(subject.id);
+                      }}
                       aria-label={`Start focus for ${subject.name}`}
                       title={
                         isTimerActive
                           ? 'Stop active timer before starting another subject'
                           : `Start focus for ${subject.name}`
                       }
-                      className="rounded-lg p-1.5 text-rose-600 transition hover:bg-rose-100 disabled:opacity-35 dark:text-rose-400 dark:hover:bg-rose-950/60"
+                      className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-rose-600 transition hover:bg-rose-100 disabled:opacity-35 dark:text-rose-400 dark:hover:bg-rose-950/60"
                     >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Play className="h-4 w-4" aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAdding(false);
-                        setEditingSubjectId(
-                          editingSubjectId === subject.id ? null : subject.id,
-                        );
-                      }}
-                      aria-label={`Edit ${subject.name}`}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+
+                    <div
+                      ref={menuOpen ? openMenuContainerRef : undefined}
+                      className="relative"
                     >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() => handleArchiveToggle(subject)}
-                      aria-label={`Archive ${subject.name}`}
-                      title={
-                        isLocked
-                          ? 'Stop timer before archiving active subject'
-                          : `Archive ${subject.name}`
-                      }
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 disabled:opacity-35 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                    >
-                      <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() => handleDelete(subject)}
-                      aria-label={`Delete ${subject.name}`}
-                      title={
-                        isLocked
-                          ? 'Stop timer before deleting active subject'
-                          : `Delete ${subject.name}`
-                      }
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 disabled:opacity-35 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteSubjectId(null);
+                          setOpenMenuSubjectId(menuOpen ? null : subject.id);
+                        }}
+                        aria-label={`More actions for ${subject.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuOpen}
+                        className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </button>
+
+                      {menuOpen && (
+                        <div
+                          role="menu"
+                          aria-label={`Actions for ${subject.name}`}
+                          className="absolute right-0 top-full z-30 mt-1 w-44 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuSubjectId(null);
+                              setConfirmDeleteSubjectId(null);
+                              setIsAdding(false);
+                              setEditingSubjectId(
+                                editingSubjectId === subject.id
+                                  ? null
+                                  : subject.id,
+                              );
+                            }}
+                            aria-label={`Edit ${subject.name}`}
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            Edit
+                          </button>
+
+                          {canReorder && (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={index === 0}
+                                onClick={() => {
+                                  moveSubject(index, -1);
+                                  setOpenMenuSubjectId(null);
+                                }}
+                                aria-label={`Move ${subject.name} up`}
+                                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                <ArrowUp
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Move up
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={index === activeSubjects.length - 1}
+                                onClick={() => {
+                                  moveSubject(index, 1);
+                                  setOpenMenuSubjectId(null);
+                                }}
+                                aria-label={`Move ${subject.name} down`}
+                                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                <ArrowDown
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Move down
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={isLocked}
+                            onClick={() => {
+                              setOpenMenuSubjectId(null);
+                              handleArchiveToggle(subject);
+                            }}
+                            aria-label={`Archive ${subject.name}`}
+                            title={
+                              isLocked
+                                ? 'Stop timer before archiving active subject'
+                                : `Archive ${subject.name}`
+                            }
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-35 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                            Archive
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={isLocked}
+                            onClick={() => {
+                              setOpenMenuSubjectId(null);
+                              setEditingSubjectId(null);
+                              setConfirmDeleteSubjectId(subject.id);
+                            }}
+                            aria-label={`Delete ${subject.name}`}
+                            title={
+                              isLocked
+                                ? 'Stop timer before deleting active subject'
+                                : `Delete ${subject.name}`
+                            }
+                            className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-35 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -578,6 +723,14 @@ export function SubjectManager({
                     }}
                   />
                 </div>
+
+                {confirmingDelete && (
+                  <SubjectDeleteConfirmBar
+                    subjectName={subject.name}
+                    onConfirm={() => handleDelete(subject)}
+                    onCancel={() => setConfirmDeleteSubjectId(null)}
+                  />
+                )}
 
                 {editingSubjectId === subject.id && (
                   <SubjectEditorForm
@@ -609,41 +762,57 @@ export function SubjectManager({
 
           {showArchived && (
             <ul className="mt-2 space-y-1.5">
-              {archivedSubjects.map((subject) => (
-                <li
-                  key={subject.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/40"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full opacity-60"
-                      style={{ backgroundColor: subject.color }}
-                    />
-                    <span className="font-medium text-slate-600 dark:text-slate-300">
-                      {subject.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => toggleArchiveSubject(subject.id)}
-                      aria-label={`Restore ${subject.name}`}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      <ArchiveRestore className="h-3 w-3" aria-hidden="true" />
-                      Restore
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteSubject(subject.id)}
-                      aria-label={`Delete ${subject.name}`}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </li>
-              ))}
+              {archivedSubjects.map((subject) => {
+                const confirmingDelete = confirmDeleteSubjectId === subject.id;
+                return (
+                  <li
+                    key={subject.id}
+                    className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/40"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full opacity-60"
+                          style={{ backgroundColor: subject.color }}
+                        />
+                        <span className="truncate font-medium text-slate-600 dark:text-slate-300">
+                          {subject.name}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleArchiveSubject(subject.id)}
+                          aria-label={`Restore ${subject.name}`}
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          <ArchiveRestore
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          Restore
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSubjectId(subject.id)}
+                          aria-label={`Delete ${subject.name}`}
+                          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {confirmingDelete && (
+                      <SubjectDeleteConfirmBar
+                        subjectName={subject.name}
+                        onConfirm={() => handleDelete(subject)}
+                        onCancel={() => setConfirmDeleteSubjectId(null)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

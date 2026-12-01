@@ -91,4 +91,53 @@ describe('useTimestampTimer — wall-clock timing, pause/resume, 5:00 AM split &
     expect(result.current.completionNotice?.kind).toBe('countdown');
     expect(result.current.completionNotice?.durationSeconds).toBe(1500);
   });
+
+  it('requires discard confirmation at >= 10s, captures a recovery snapshot, and restores cleanly on undoDiscard', () => {
+    vi.setSystemTime(new Date(2026, 10, 26, 14, 0, 0));
+    const { result } = renderHook(() => useTimestampTimer());
+
+    act(() => {
+      result.current.start({ subjectId: 'physics', mode: 'stopwatch' });
+    });
+    expect(result.current.requiresDiscardConfirm).toBe(false);
+
+    // At 5s elapsed: below threshold -> direct discard leaves no undo snapshot
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(result.current.requiresDiscardConfirm).toBe(false);
+    act(() => {
+      result.current.discard();
+    });
+    expect(result.current.activeTimer.status).toBe('idle');
+    expect(result.current.discardedNotice).toBeNull();
+
+    // Start new session and advance 15s -> requires discard confirm + creates undo snapshot
+    act(() => {
+      result.current.start({ subjectId: 'physics', mode: 'stopwatch' });
+      vi.advanceTimersByTime(15000);
+    });
+    expect(result.current.requiresDiscardConfirm).toBe(true);
+    expect(result.current.displaySeconds).toBe(15);
+
+    act(() => {
+      result.current.discard();
+    });
+    expect(result.current.activeTimer.status).toBe('idle');
+    expect(result.current.discardedNotice?.durationSeconds).toBe(15);
+
+    // Undo restores exact 15s session safely in paused state
+    act(() => {
+      result.current.undoDiscard();
+    });
+    expect(result.current.activeTimer.status).toBe('paused');
+    expect(result.current.displaySeconds).toBe(15);
+    expect(result.current.discardedNotice).toBeNull();
+
+    let saved: ReturnType<typeof result.current.finishAndSave> | undefined;
+    act(() => {
+      saved = result.current.finishAndSave();
+    });
+    expect(saved?.totalLoggedSeconds).toBe(15);
+  });
 });

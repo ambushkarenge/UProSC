@@ -16,6 +16,7 @@ import { playChime } from '../utils/sound';
 export const COUNTDOWN_PRESET_MINUTES = [25, 50, 90] as const;
 export const MIN_COUNTDOWN_MINUTES = 1;
 export const MAX_COUNTDOWN_MINUTES = 240;
+export const DISCARD_CONFIRM_THRESHOLD_MS = 10_000;
 
 export interface TimerCompletionNotice {
   subjectId: string | null;
@@ -23,6 +24,12 @@ export interface TimerCompletionNotice {
   completedAt: number;
   kind: 'countdown' | 'manual';
   goalJustReached: boolean;
+}
+
+export interface DiscardedTimerNotice {
+  snapshot: ActiveTimerState;
+  durationSeconds: number;
+  discardedAt: number;
 }
 
 /** Formats non-negative whole seconds as `MM:SS` or `H:MM:SS`. */
@@ -93,6 +100,8 @@ export function useTimestampTimer() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [completionNotice, setCompletionNotice] =
     useState<TimerCompletionNotice | null>(null);
+  const [discardedNotice, setDiscardedNotice] =
+    useState<DiscardedTimerNotice | null>(null);
   const autoCompletedSessionRef = useRef<number | null>(null);
 
   // Restore last selected subject onto an idle unassigned timer across reloads/syncs
@@ -122,10 +131,11 @@ export function useTimestampTimer() {
     subjects,
   ]);
 
-  // Clear transient completion alerts & reset auto-complete tracking when switching users
+  // Clear transient completion/discard alerts & reset auto-complete tracking when switching users
   useEffect(() => {
     autoCompletedSessionRef.current = null;
     setCompletionNotice(null);
+    setDiscardedNotice(null);
     setNowMs(Date.now());
   }, [activeUserId]);
 
@@ -379,6 +389,7 @@ export function useTimestampTimer() {
       const now = Date.now();
       autoCompletedSessionRef.current = null;
       setCompletionNotice(null);
+      setDiscardedNotice(null);
       setNowMs(now);
       if (override?.subjectId !== undefined) {
         setLastSelectedSubjectId(override.subjectId);
@@ -507,6 +518,48 @@ export function useTimestampTimer() {
 
   const discard = useCallback(() => {
     const now = Date.now();
+    const currentTimer = useAppStore.getState().activeTimer;
+    const elapsedSnapshotMs = getActiveTimerElapsedMs(currentTimer, now);
+
+    if (
+      currentTimer.status !== 'idle' &&
+      elapsedSnapshotMs >= DISCARD_CONFIRM_THRESHOLD_MS
+    ) {
+      let snapshot: ActiveTimerState;
+      if (
+        currentTimer.status === 'running' &&
+        currentTimer.segmentStartTime !== null
+      ) {
+        const segEnd = computeCappedSegmentEnd(currentTimer, now);
+        const segmentDelta = Math.max(0, segEnd - currentTimer.segmentStartTime);
+        snapshot = {
+          ...currentTimer,
+          status: 'paused',
+          segmentStartTime: null,
+          accumulatedMs: currentTimer.accumulatedMs + segmentDelta,
+          completedSegments: [
+            ...(currentTimer.completedSegments ?? []),
+            ...(segEnd > currentTimer.segmentStartTime
+              ? [{ startTime: currentTimer.segmentStartTime, endTime: segEnd }]
+              : []),
+          ],
+        };
+      } else {
+        snapshot = {
+          ...currentTimer,
+          completedSegments: [...(currentTimer.completedSegments ?? [])],
+        };
+      }
+
+      setDiscardedNotice({
+        snapshot,
+        durationSeconds: Math.max(1, Math.floor(elapsedSnapshotMs / 1000)),
+        discardedAt: now,
+      });
+    } else {
+      setDiscardedNotice(null);
+    }
+
     setNowMs(now);
     autoCompletedSessionRef.current = null;
     setActiveTimer(
@@ -527,6 +580,19 @@ export function useTimestampTimer() {
     );
   }, [setActiveTimer]);
 
+  const undoDiscard = useCallback(() => {
+    if (!discardedNotice) return;
+    const now = Date.now();
+    setNowMs(now);
+    autoCompletedSessionRef.current = null;
+    setActiveTimer(discardedNotice.snapshot, now);
+    setDiscardedNotice(null);
+  }, [discardedNotice, setActiveTimer]);
+
+  const dismissDiscardedNotice = useCallback(() => {
+    setDiscardedNotice(null);
+  }, []);
+
   const dismissCompletionNotice = useCallback(() => {
     setCompletionNotice(null);
   }, []);
@@ -544,8 +610,13 @@ export function useTimestampTimer() {
       activeTimer.mode === 'countdown' && targetDurationMs > 0
         ? Math.min(1, elapsedMs / targetDurationMs)
         : 0,
+    requiresDiscardConfirm:
+      activeTimer.status !== 'idle' && elapsedMs >= DISCARD_CONFIRM_THRESHOLD_MS,
     completionNotice,
     dismissCompletionNotice,
+    discardedNotice,
+    undoDiscard,
+    dismissDiscardedNotice,
     selectSubject,
     setMode,
     setCountdownMinutes,

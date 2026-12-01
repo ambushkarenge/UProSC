@@ -1,14 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   CalendarClock,
-  Check,
   Clock,
+  Headphones,
   Hourglass,
   Maximize2,
-  Pause,
-  Play,
-  RotateCcw,
   Sparkles,
   Star,
   Timer as TimerIcon,
@@ -24,6 +21,7 @@ import {
   useTimestampTimer,
 } from '../../hooks/useTimestampTimer';
 import { useAppStore } from '../../store/useAppStore';
+import { useAmbientAudioState } from '../../subapps/ambient-audio/ambientAudioEngine';
 import type { StudySession } from '../../types/domain';
 import {
   formatDurationCompact,
@@ -41,6 +39,14 @@ import { FocusAnalytics } from './FocusAnalytics';
 import { FullScreenClock } from './FullScreenClock';
 import { ManualLogModal } from './ManualLogModal';
 import { SubjectManager } from './SubjectManager';
+import {
+  DiscardedTimerBanner,
+  TimerTransportControls,
+} from './TimerTransportControls';
+
+const AmbientAudioSubApp = lazy(
+  () => import('../../subapps/ambient-audio/AmbientAudioSubApp'),
+);
 
 const COUNTDOWN_RANGE_ERROR = `Enter ${MIN_COUNTDOWN_MINUTES}–${MAX_COUNTDOWN_MINUTES} minutes.`;
 
@@ -65,7 +71,9 @@ export function TimerTab() {
   const setSoundEnabled = useAppStore((state) => state.setSoundEnabled);
 
   const timer = useTimestampTimer();
+  const ambientAudio = useAmbientAudioState();
   const [fullScreenOpen, setFullScreenOpen] = useState(false);
+  const [soundsModalOpen, setSoundsModalOpen] = useState(false);
   const [goalsModalOpen, setGoalsModalOpen] = useState(false);
   const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
   const [manualLogOpen, setManualLogOpen] = useState(false);
@@ -380,6 +388,32 @@ export function TimerTab() {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  data-testid="timer-focus-sounds-button"
+                  onClick={() => setSoundsModalOpen(true)}
+                  aria-label="Focus Sounds"
+                  aria-expanded={soundsModalOpen}
+                  title={
+                    ambientAudio.isPlaying
+                      ? 'Focus Sounds (Playing)'
+                      : 'Focus Sounds'
+                  }
+                  className={`relative inline-flex items-center justify-center rounded-xl border p-2 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
+                    ambientAudio.isPlaying
+                      ? 'border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Headphones className="h-4 w-4" aria-hidden="true" />
+                  {ambientAudio.isPlaying && (
+                    <span
+                      data-testid="timer-audio-active-dot"
+                      aria-hidden="true"
+                      className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setSoundEnabled(!soundEnabled)}
                   aria-label={
                     soundEnabled
@@ -472,19 +506,23 @@ export function TimerTab() {
               </div>
             )}
 
-            {/* Subject Quick-Select Pills */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+            {/* Single-Row Horizontally Scrollable Subject Strip */}
+            <div
+              data-testid="subject-selector-strip"
+              aria-label="Choose subject"
+              className="mx-auto mt-4 flex w-fit max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               <button
                 type="button"
                 disabled={!isIdle}
                 onClick={() => timer.selectSubject(null)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-70 ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:opacity-70 ${
                   activeTimer.subjectId === null
                     ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
                     : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
-                <span className="h-2 w-2 rounded-full bg-slate-400" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-slate-400" />
                 General Focus
               </button>
 
@@ -496,14 +534,14 @@ export function TimerTab() {
                     type="button"
                     disabled={!isIdle}
                     onClick={() => timer.selectSubject(subject.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition disabled:opacity-70 ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition disabled:opacity-70 ${
                       selected
                         ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
                         : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800'
                     }`}
                   >
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: subject.color }}
                     />
                     {subject.name}
@@ -536,63 +574,12 @@ export function TimerTab() {
               )}
             </div>
 
-            {/* Primary Transport Controls */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {isIdle && (
-                <button
-                  type="button"
-                  onClick={() => handleStartWithValidation()}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-500 active:scale-[0.98]"
-                >
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  Start Focus
-                </button>
-              )}
-
-              {isRunning && (
-                <button
-                  type="button"
-                  onClick={timer.pause}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-900 shadow-xs transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800"
-                >
-                  <Pause className="h-4 w-4" aria-hidden="true" />
-                  Pause
-                </button>
-              )}
-
-              {isPaused && (
-                <button
-                  type="button"
-                  onClick={timer.resume}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-rose-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-500"
-                >
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  Resume
-                </button>
-              )}
-
-              {!isIdle && (
-                <>
-                  <button
-                    type="button"
-                    onClick={timer.finishAndSave}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-500"
-                  >
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                    Finish &amp; Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={timer.discard}
-                    aria-label="Discard active session"
-                    className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    Discard
-                  </button>
-                </>
-              )}
-            </div>
+            {/* Primary Transport Controls + Discard Safety */}
+            <TimerTransportControls
+              timer={timer}
+              onStart={() => handleStartWithValidation()}
+            />
+            <DiscardedTimerBanner timer={timer} className="mt-3" />
           </section>
 
           <BehavioralCompanion
@@ -679,6 +666,29 @@ export function TimerTab() {
         editingSession={editingSession}
         onLogged={(msg) => setManualLogBanner(msg)}
       />
+
+      <ModalDialog
+        isOpen={soundsModalOpen}
+        onClose={() => setSoundsModalOpen(false)}
+        ariaLabel="Focus Sounds"
+        title="Focus Sounds"
+        subtitle="Background rain & study noise"
+        icon={
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+            <Headphones className="h-4 w-4" aria-hidden="true" />
+          </span>
+        }
+      >
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-6 text-center text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+              Loading Focus Sounds…
+            </div>
+          }
+        >
+          <AmbientAudioSubApp onClose={() => setSoundsModalOpen(false)} />
+        </Suspense>
+      </ModalDialog>
 
       <FullScreenClock
         isOpen={fullScreenOpen}

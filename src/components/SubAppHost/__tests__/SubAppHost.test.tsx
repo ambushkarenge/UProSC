@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../../App';
@@ -42,15 +43,15 @@ describe('Account Tools Entry & Responsive Drawer Host (Option 1A)', () => {
     });
     expect(accountModal).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Backup & Data/i }),
+      within(accountModal).getByRole('button', { name: /Backup & Data/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Focus Sounds/i }),
+      within(accountModal).getByRole('button', { name: /Focus Sounds/i }),
     ).toBeInTheDocument();
 
     // Open Backup & Data in SubAppDrawer (closes Account modal cleanly)
     fireEvent.click(
-      screen.getByRole('button', { name: /Backup & Data/i }),
+      within(accountModal).getByRole('button', { name: /Backup & Data/i }),
     );
     expect(
       screen.queryByRole('dialog', { name: 'Accounts and cloud sync' }),
@@ -73,7 +74,7 @@ describe('Account Tools Entry & Responsive Drawer Host (Option 1A)', () => {
 
     // Switch directly inside the drawer to Focus Sounds and start playback
     fireEvent.click(
-      screen.getByRole('button', { name: 'Focus Sounds' }),
+      within(drawerDialog).getByRole('button', { name: 'Focus Sounds' }),
     );
     expect(
       await screen.findByTestId('ambient-audio-status'),

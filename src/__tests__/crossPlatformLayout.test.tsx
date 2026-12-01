@@ -338,6 +338,18 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         fireEvent.keyDown(window, { key: 'Escape' });
 
         fireEvent.click(screen.getByRole('button', { name: '+ Coding' }));
+        // Phase 7C: Single-row horizontally scrollable subject selector strip + Focus Sounds toggle + 44x44px ⋯ subject menu
+        const subjectStrip = screen.getByTestId('subject-selector-strip');
+        expect(subjectStrip.className).toContain('flex-nowrap');
+        expect(subjectStrip.className).toContain('overflow-x-auto');
+        expect(
+          screen.getByTestId('timer-focus-sounds-button'),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: 'More actions for Coding' })
+            .className,
+        ).toContain('min-h-[44px]');
+
         fireEvent.click(screen.getByRole('button', { name: 'Start Focus' }));
         expect(screen.getByTestId('timer-status-pill')).toHaveTextContent(
           'Focusing',
