@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Grip,
   Minus,
   Monitor,
   Moon,
@@ -21,7 +20,6 @@ import {
   MIN_DAILY_STUDY_GOAL_MINUTES,
   useAppStore,
 } from '../../store/useAppStore';
-import { useAmbientAudioState } from '../../subapps/ambient-audio/ambientAudioEngine';
 import { useSyncStatus } from '../../sync/syncEngine';
 import type { ThemePreference } from '../../types/domain';
 import {
@@ -34,14 +32,11 @@ import {
   PRODUCTIVITY_SCORE_WEIGHTS,
 } from '../../utils/score';
 import { normalizeThemePreference } from '../../utils/theme';
-import { AppLauncherPopover } from '../SubAppHost/AppLauncherPopover';
 import { SubAppDrawer } from '../SubAppHost/SubAppDrawer';
 import { AccountSyncModal } from './AccountSyncModal';
 import { ActivityRing, ConcentricActivityRings } from './ActivityRing';
 
 const GOAL_PRESET_MINUTES = [60, 120, 240, 360] as const;
-const LONG_PRESS_DURATION_MS = 420;
-const HOVER_CLOSE_DELAY_MS = 140;
 const THEME_OPTIONS: ReadonlyArray<{
   id: ThemePreference;
   label: string;
@@ -53,8 +48,8 @@ const THEME_OPTIONS: ReadonlyArray<{
 ];
 
 /**
- * Persistent top header holding the brand mark, live interactive 3-Ring
- * progress gauge + breakdown popover, Productivity Score, and 9-dot Launcher.
+ * Persistent single-row top header holding the brand mark, live click-to-open
+ * 3-Ring progress pill + score, Theme switcher, and Account button.
  */
 export function AppHeader() {
   const dailyStudyGoalMinutes = useAppStore(
@@ -75,17 +70,14 @@ export function AppHeader() {
   useThemeSync();
 
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [launcherOpen, setLauncherOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [activeSubAppId, setActiveSubAppId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [ringsPinnedOpen, setRingsPinnedOpen] = useState(false);
-  const [ringsHoverOpen, setRingsHoverOpen] = useState(false);
+  const [ringsOpen, setRingsOpen] = useState(false);
   const [activeProfile, setActiveProfile] = useState(() =>
     getActiveUserProfileSync(),
   );
   const syncStatus = useSyncStatus();
-  const ambientAudio = useAmbientAudioState();
 
   useEffect(() => {
     setActiveProfile(getActiveUserProfileSync());
@@ -100,14 +92,7 @@ export function AppHeader() {
   }, []);
 
   const ringsContainerRef = useRef<HTMLDivElement>(null);
-  const launcherRef = useRef<HTMLDivElement>(null);
   const themeMenuRef = useRef<HTMLDivElement>(null);
-  const longPressTimerRef = useRef<number | null>(null);
-  const hoverCloseTimerRef = useRef<number | null>(null);
-  const longPressOpenedRef = useRef(false);
-  const lastTouchTimestampRef = useRef(0);
-
-  const ringsOpen = ringsPinnedOpen || ringsHoverOpen;
 
   // Keep logical study date and live running timer progress accurate across time & 5:00 AM rollover
   useEffect(() => {
@@ -131,26 +116,17 @@ export function AppHeader() {
 
   // Dismiss open popovers on Escape or outside click/tap
   useEffect(() => {
-    if (!launcherOpen && !ringsOpen && !themeMenuOpen) return;
+    if (!ringsOpen && !themeMenuOpen) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setLauncherOpen(false);
         setThemeMenuOpen(false);
-        setRingsPinnedOpen(false);
-        setRingsHoverOpen(false);
+        setRingsOpen(false);
       }
     };
 
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        launcherOpen &&
-        launcherRef.current &&
-        !launcherRef.current.contains(target)
-      ) {
-        setLauncherOpen(false);
-      }
       if (
         themeMenuOpen &&
         themeMenuRef.current &&
@@ -163,8 +139,7 @@ export function AppHeader() {
         ringsContainerRef.current &&
         !ringsContainerRef.current.contains(target)
       ) {
-        setRingsPinnedOpen(false);
-        setRingsHoverOpen(false);
+        setRingsOpen(false);
       }
     };
 
@@ -174,48 +149,7 @@ export function AppHeader() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handlePointerDown);
     };
-  }, [launcherOpen, ringsOpen, themeMenuOpen]);
-
-  // Global Cmd/Ctrl + K shortcut to toggle the Study Tools launcher
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'k'
-      ) {
-        event.preventDefault();
-        setRingsPinnedOpen(false);
-        setRingsHoverOpen(false);
-        setThemeMenuOpen(false);
-        setAccountModalOpen(false);
-        setActiveSubAppId((openId) => {
-          if (openId !== null) {
-            setLauncherOpen(true);
-            return null;
-          }
-          setLauncherOpen((open) => !open);
-          return null;
-        });
-      }
-    };
-
-    window.addEventListener('keydown', handleShortcut);
-    return () => window.removeEventListener('keydown', handleShortcut);
-  }, []);
-
-  // Cleanup any pending hover/long-press timers on unmount
-  useEffect(() => {
-    return () => {
-      if (longPressTimerRef.current !== null) {
-        window.clearTimeout(longPressTimerRef.current);
-      }
-      if (hoverCloseTimerRef.current !== null) {
-        window.clearTimeout(hoverCloseTimerRef.current);
-      }
-    };
-  }, []);
+  }, [ringsOpen, themeMenuOpen]);
 
   const logicalDate = getLogicalStudyDate(nowMs);
   const shortStudyDate = formatLogicalDateShort(logicalDate);
@@ -266,99 +200,24 @@ export function AppHeader() {
     },
   ] as const;
 
-  const cancelHoverClose = () => {
-    if (hoverCloseTimerRef.current !== null) {
-      window.clearTimeout(hoverCloseTimerRef.current);
-      hoverCloseTimerRef.current = null;
-    }
-  };
-
-  const clearLongPressTimer = () => {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  };
-
-  const handleRingsMouseEnter = () => {
-    if (Date.now() - lastTouchTimestampRef.current < 700) {
-      return;
-    }
-    cancelHoverClose();
-    setLauncherOpen(false);
+  const toggleRingsPopover = () => {
     setThemeMenuOpen(false);
-    setRingsHoverOpen(true);
-  };
-
-  const handleRingsMouseLeave = () => {
-    if (Date.now() - lastTouchTimestampRef.current < 700) {
-      return;
-    }
-    cancelHoverClose();
-    hoverCloseTimerRef.current = window.setTimeout(() => {
-      setRingsHoverOpen(false);
-    }, HOVER_CLOSE_DELAY_MS);
-  };
-
-  const handleRingsPointerDown = (
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) => {
-    if (event.pointerType === 'mouse') return;
-    lastTouchTimestampRef.current = Date.now();
-    longPressOpenedRef.current = false;
-    clearLongPressTimer();
-
-    longPressTimerRef.current = window.setTimeout(() => {
-      longPressOpenedRef.current = true;
-      setLauncherOpen(false);
-      setThemeMenuOpen(false);
-      setRingsPinnedOpen(true);
-    }, LONG_PRESS_DURATION_MS);
-  };
-
-  const handleRingsPointerEnd = (
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) => {
-    if (event.pointerType === 'mouse') return;
-    lastTouchTimestampRef.current = Date.now();
-    clearLongPressTimer();
-  };
-
-  const handleRingsClick = () => {
-    if (longPressOpenedRef.current) {
-      longPressOpenedRef.current = false;
-      return;
-    }
-    setLauncherOpen(false);
-    setThemeMenuOpen(false);
-    setRingsHoverOpen(false);
-    setRingsPinnedOpen((open) => !open);
+    setRingsOpen((open) => !open);
   };
 
   const closeRingsPopover = () => {
-    cancelHoverClose();
-    setRingsPinnedOpen(false);
-    setRingsHoverOpen(false);
+    setRingsOpen(false);
   };
 
   const toggleThemeMenu = () => {
     closeRingsPopover();
-    setLauncherOpen(false);
     setAccountModalOpen(false);
     setThemeMenuOpen((open) => !open);
-  };
-
-  const toggleLauncher = () => {
-    closeRingsPopover();
-    setThemeMenuOpen(false);
-    setAccountModalOpen(false);
-    setLauncherOpen((open) => !open);
   };
 
   const openAccountModal = () => {
     closeRingsPopover();
     setThemeMenuOpen(false);
-    setLauncherOpen(false);
     setActiveSubAppId(null);
     setAccountModalOpen(true);
   };
@@ -367,7 +226,6 @@ export function AppHeader() {
     closeRingsPopover();
     setThemeMenuOpen(false);
     setAccountModalOpen(false);
-    setLauncherOpen(false);
     setActiveSubAppId(subAppId);
   };
 
@@ -385,22 +243,22 @@ export function AppHeader() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
-      <div className="relative mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
+      <div className="relative mx-auto flex max-w-5xl flex-nowrap items-center justify-between gap-1.5 px-2.5 py-2 pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:gap-3 sm:px-4 sm:py-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
         {/* Brand Identity */}
-        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
           <img
             src="/icons/icon.svg"
             alt=""
-            className="h-8 w-8 rounded-xl shadow-sm ring-1 ring-slate-200 sm:h-9 sm:w-9 [@media(orientation:landscape)_and_(max-height:500px)]:h-7 [@media(orientation:landscape)_and_(max-height:500px)]:w-7 dark:ring-slate-800"
+            className="h-7 w-7 shrink-0 rounded-lg shadow-sm ring-1 ring-slate-200 sm:h-9 sm:w-9 sm:rounded-xl [@media(orientation:landscape)_and_(max-height:500px)]:h-7 [@media(orientation:landscape)_and_(max-height:500px)]:w-7 dark:ring-slate-800"
           />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
+            <div className="flex items-center gap-1">
+              <span className="truncate text-xs font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
                 UProSC
               </span>
             </div>
             <p
-              className="truncate text-[11px] text-slate-500 sm:text-xs [@media(orientation:landscape)_and_(max-height:500px)]:hidden dark:text-slate-400"
+              className="truncate text-[10px] text-slate-500 sm:text-xs [@media(orientation:landscape)_and_(max-height:500px)]:hidden dark:text-slate-400"
               title={`Today · ${logicalDate}`}
             >
               <span className="hidden sm:inline">Today · </span>
@@ -409,23 +267,18 @@ export function AppHeader() {
           </div>
         </div>
 
-        {/* Interactive 3-Ring Summary Pill + Popover */}
+        {/* Click/Tap-Only 3-Ring Summary Pill + Popover */}
         <div
           ref={ringsContainerRef}
-          onMouseEnter={handleRingsMouseEnter}
-          onMouseLeave={handleRingsMouseLeave}
           className="flex shrink-0 items-center"
         >
           <button
             type="button"
-            onClick={handleRingsClick}
-            onPointerDown={handleRingsPointerDown}
-            onPointerUp={handleRingsPointerEnd}
-            onPointerCancel={handleRingsPointerEnd}
+            onClick={toggleRingsPopover}
             aria-label="Daily activity rings summary"
             aria-expanded={ringsOpen}
             aria-controls="rings-breakdown-popover"
-            className={`flex select-none items-center gap-2 rounded-2xl border px-2.5 py-1.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-[0.98] sm:gap-3 sm:px-3 ${
+            className={`flex select-none items-center gap-1.5 rounded-2xl border px-2 py-1 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-[0.98] sm:gap-3 sm:px-3 sm:py-1.5 ${
               ringsOpen
                 ? 'border-sky-300 bg-white shadow-sm dark:border-sky-700 dark:bg-slate-900'
                 : 'border-slate-200/80 bg-slate-100/75 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900'
@@ -450,10 +303,10 @@ export function AppHeader() {
               ))}
             </div>
 
-            <div className="flex items-baseline gap-1 border-l border-slate-200 pl-2.5 dark:border-slate-700">
+            <div className="flex items-baseline gap-0.5 border-l border-slate-200 pl-2 sm:gap-1 sm:pl-2.5 dark:border-slate-700">
               <span
                 data-testid="productivity-score-value"
-                className="tabular-nums text-sm font-bold text-slate-900 dark:text-white"
+                className="tabular-nums text-xs font-bold text-slate-900 sm:text-sm dark:text-white"
               >
                 {productivity.score}
               </span>
@@ -468,7 +321,7 @@ export function AppHeader() {
               id="rings-breakdown-popover"
               role="dialog"
               aria-label="Daily activity rings breakdown"
-              className="absolute left-1/2 top-full z-50 mt-2 w-[min(23rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-4.5rem)] dark:border-slate-800 dark:bg-slate-900"
+              className="absolute left-1/2 top-full z-50 mt-2 w-[min(23rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-4.5rem)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl sm:p-4 [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-3.75rem)] [@media(orientation:landscape)_and_(max-height:500px)]:p-3 dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -603,8 +456,8 @@ export function AppHeader() {
           )}
         </div>
 
-        {/* Right Controls: Theme Toggle + User/Sync Pill + Tools Launcher */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Right Controls: Icon-First Theme Toggle + Account Button */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div ref={themeMenuRef} className="relative">
             <button
               type="button"
@@ -613,7 +466,7 @@ export function AppHeader() {
               aria-label="Theme"
               aria-expanded={themeMenuOpen}
               aria-controls="theme-switcher-popover"
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 sm:p-2 [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {themePreference === 'light' ? (
                 <Sun className="h-4 w-4 text-amber-500" aria-hidden="true" />
@@ -669,7 +522,7 @@ export function AppHeader() {
             onClick={openAccountModal}
             aria-label="Account and sync settings"
             aria-expanded={accountModalOpen}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 sm:px-2.5 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 sm:px-2.5 sm:py-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -687,40 +540,13 @@ export function AppHeader() {
               </span>
             )}
           </button>
-
-          {/* Study Tools Launcher */}
-          <div ref={launcherRef} className="relative">
-            <button
-              type="button"
-              onClick={toggleLauncher}
-              aria-label="Open tools"
-              aria-expanded={launcherOpen}
-              aria-controls="subapp-launcher-popover"
-              className="relative inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:scale-95 [@media(orientation:landscape)_and_(max-height:500px)]:px-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <Grip className="h-5 w-5" aria-hidden="true" />
-              {ambientAudio.isPlaying && (
-                <span
-                  data-testid="launcher-audio-active-dot"
-                  aria-label="Focus sounds playing"
-                  className="absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"
-                />
-              )}
-            </button>
-
-            <AppLauncherPopover
-              isOpen={launcherOpen}
-              onClose={() => setLauncherOpen(false)}
-              onSelectSubApp={openSubApp}
-              activeSubAppId={activeSubAppId}
-            />
-          </div>
         </div>
       </div>
     </header>
     <AccountSyncModal
       isOpen={accountModalOpen}
       onClose={() => setAccountModalOpen(false)}
+      onOpenTool={openSubApp}
     />
     <SubAppDrawer
       activeSubAppId={activeSubAppId}

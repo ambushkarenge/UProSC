@@ -27,7 +27,7 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Habits' }));
 
-    expect(screen.getByText('Today · Nov 29')).toBeInTheDocument();
+    expect(screen.getByTitle('Today · 2026-11-29')).toBeInTheDocument();
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
       'Habits: 0/0 (0%)',
     );

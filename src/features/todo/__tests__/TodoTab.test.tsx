@@ -27,7 +27,8 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     render(<App />);
 
     fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
-    expect(screen.getByText('Today · Nov 29')).toBeInTheDocument();
+    expect(screen.getByTitle('Today · 2026-11-29')).toBeInTheDocument();
+    expect(screen.getByText("Today's Tasks")).toBeInTheDocument();
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
       'Tasks: 0/0 (0%)',
     );

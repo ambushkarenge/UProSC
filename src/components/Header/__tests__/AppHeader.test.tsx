@@ -94,21 +94,35 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
     expect(habitsOffset).toBeCloseTo(0, 2);
   });
 
-  it('opens breakdown popover on click, hover, and touch long-press and allows updating daily goal', () => {
+  it('opens breakdown popover strictly on click/tap with portrait + landscape scroll bounds and updates daily goal', () => {
     render(<AppHeader />);
+
+    // Single-row sticky header (never wraps on 320px-360px widths) without 9-dot header launcher
+    const headerRow = document.querySelector('header > div');
+    expect(headerRow?.className).toContain('flex-nowrap');
+    expect(headerRow?.className).not.toContain('flex-wrap');
+    expect(
+      screen.queryByRole('button', { name: 'Open tools' }),
+    ).not.toBeInTheDocument();
 
     const summaryButton = screen.getByRole('button', {
       name: 'Daily activity rings summary',
     });
     expect(summaryButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Click toggles popover open and lets user update daily goal
+    // Hovering does NOT flicker or auto-open the breakdown popover
+    fireEvent.mouseEnter(summaryButton);
+    expect(summaryButton).toHaveAttribute('aria-expanded', 'false');
+
+    // Click/tap toggles popover open with portrait + landscape scroll bounds
     fireEvent.click(summaryButton);
     expect(summaryButton).toHaveAttribute('aria-expanded', 'true');
     const dialog = screen.getByRole('dialog', {
       name: 'Daily activity rings breakdown',
     });
     expect(dialog).toBeInTheDocument();
+    expect(dialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
+    expect(dialog.className).toContain('overflow-y-auto');
 
     fireEvent.click(screen.getByRole('button', { name: '4h' }));
     expect(useAppStore.getState().dailyStudyGoalMinutes).toBe(240);
@@ -118,28 +132,17 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
     );
     expect(useAppStore.getState().dailyStudyGoalMinutes).toBe(255);
 
-    // Escape dismisses popover
+    // Escape dismisses popover cleanly
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(summaryButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Mouse hover opens preview and mouse leave closes after short delay
-    fireEvent.mouseEnter(summaryButton);
-    expect(summaryButton).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.mouseLeave(summaryButton);
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(summaryButton).toHaveAttribute('aria-expanded', 'false');
-
-    // Touch-hold long-press opens popover and stays open after finger lift
-    fireEvent.pointerDown(summaryButton, { pointerType: 'touch' });
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    expect(summaryButton).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.pointerUp(summaryButton, { pointerType: 'touch' });
+    // Re-open on click and close via explicit close button
     fireEvent.click(summaryButton);
     expect(summaryButton).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close rings breakdown' }),
+    );
+    expect(summaryButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('opens AccountSyncModal, registers a cloud account with optional local data copy, and runs Sync Now', async () => {
@@ -243,5 +246,49 @@ describe('AppHeader — Interactive 3-Ring Header & SVG Geometry', () => {
     fireEvent.click(themeBtn);
     fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
     expect(useAppStore.getState().themePreference).toBe('system');
+  });
+
+  it('keeps the 320px narrow header single-row and launches Backup & Data and More Tools via Account modal', async () => {
+    vi.useRealTimers();
+    const origWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 320,
+    });
+
+    try {
+      render(<AppHeader />);
+
+      const headerRow = document.querySelector('header > div');
+      expect(headerRow?.className).toContain('flex-nowrap');
+      expect(headerRow?.className).not.toContain('flex-wrap');
+      expect(screen.getByTestId('theme-switcher-button')).toBeInTheDocument();
+      expect(screen.getByTestId('account-sync-pill')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Open tools' }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('account-sync-pill'));
+      expect(
+        screen.getByRole('button', { name: /Backup & Data/i }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /Focus Sounds/i }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Backup & Data/i }),
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Backup & Data' }),
+      ).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: origWidth,
+      });
+    }
   });
 });

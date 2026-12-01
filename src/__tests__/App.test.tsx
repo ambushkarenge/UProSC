@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('UProSC Phase 1 App Shell', () => {
-  it('renders strictly 3 primary navigation tabs plus the 3-ring header', () => {
+  it('renders strictly 3 primary navigation tabs plus the single-row 3-ring header', () => {
     render(<App />);
 
     const tabs = screen.getAllByRole('tab');
@@ -27,15 +27,20 @@ describe('UProSC Phase 1 App Shell', () => {
       'Habits',
     ]);
 
+    const headerRow = document.querySelector('header > div');
+    expect(headerRow?.className).toContain('flex-nowrap');
+    expect(headerRow?.className).not.toContain('flex-wrap');
+
     expect(
       screen.getByLabelText('Daily activity rings summary'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Theme' }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId('account-sync-pill')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Open tools' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Open tools' }),
+    ).not.toBeInTheDocument();
   });
 
   it('switches cleanly between Timer, To-Do, and Habits workspaces', () => {
@@ -60,18 +65,12 @@ describe('UProSC Phase 1 App Shell', () => {
     ).toBeInTheDocument();
   });
 
-  it('toggles the study tools popover and opens a tool without affecting the active tab', async () => {
+  it('opens More Tools from the Account dialog without affecting the active tab', async () => {
     render(<App />);
 
-    const launcherButton = screen.getByRole('button', {
-      name: 'Open tools',
-    });
-    expect(launcherButton).toHaveAttribute('aria-expanded', 'false');
-
-    fireEvent.click(launcherButton);
-    expect(launcherButton).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByTestId('account-sync-pill'));
     expect(
-      screen.getByRole('dialog', { name: 'Study Tools' }),
+      screen.getByRole('dialog', { name: 'Accounts and cloud sync' }),
     ).toBeInTheDocument();
 
     fireEvent.click(
@@ -88,6 +87,5 @@ describe('UProSC Phase 1 App Shell', () => {
     expect(
       screen.queryByRole('dialog', { name: 'Focus Sounds' }),
     ).not.toBeInTheDocument();
-    expect(launcherButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

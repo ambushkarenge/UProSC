@@ -284,38 +284,32 @@ export function TodoTab() {
 
   return (
     <div className="space-y-4">
-      {/* Compact Workspace Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:px-4 [@media(orientation:landscape)_and_(max-height:500px)]:py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-300">
-              <CheckSquare className="h-3 w-3" aria-hidden="true" />
-              To-Do
-            </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              Today · {formatLogicalDateShort(todayLogicalDate)}
-            </span>
-            <span
-              data-testid="todo-ring2-pill"
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                ring2.target > 0 && ring2.completed === ring2.target
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
-              }`}
-            >
-              Tasks: {ring2.displayValue} ({ring2.percentage}%)
-            </span>
-          </div>
-          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+      {/* Slim Symbol-Led Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2 shadow-xs [@media(orientation:landscape)_and_(max-height:500px)]:px-3 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <CheckSquare className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
             Tasks &amp; Calendar
           </h1>
+          <span
+            data-testid="todo-ring2-pill"
+            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+              ring2.target > 0 && ring2.completed === ring2.target
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            Tasks: {ring2.displayValue} ({ring2.percentage}%)
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleExportAllIcs}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
             Export Calendar
@@ -324,7 +318,7 @@ export function TodoTab() {
           <button
             type="button"
             onClick={() => openNewSingleComposer(selectedDate)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-500"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-500"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             New Task

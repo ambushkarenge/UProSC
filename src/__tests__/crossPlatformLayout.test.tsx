@@ -266,12 +266,17 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
 
         expect(header?.className).toContain('env(safe-area-inset-top)');
         expect(header?.className).toContain('z-40');
+        expect(header?.firstElementChild?.className).toContain('flex-nowrap');
+        expect(header?.firstElementChild?.className).not.toContain('flex-wrap');
         expect(header?.firstElementChild?.className).toContain(
           'env(safe-area-inset-left)',
         );
         expect(header?.firstElementChild?.className).toContain(
           'env(safe-area-inset-right)',
         );
+        expect(
+          screen.queryByRole('button', { name: 'Open tools' }),
+        ).not.toBeInTheDocument();
         expect(nav.className).toContain('env(safe-area-inset-bottom)');
         expect(nav.className).toContain('env(safe-area-inset-left)');
         expect(nav.className).toContain('env(safe-area-inset-right)');
@@ -433,18 +438,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.getByTestId('heatmap-day-inspector'),
         ).toBeInTheDocument();
 
-        // Study Tools popover stays viewport-bounded on narrow portrait & short landscape
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Open tools' }),
-        );
-        const dialog = screen.getByRole('dialog', {
-          name: 'Study Tools',
-        });
-        expect(dialog.className).toContain('max-w-[calc(100vw-2rem)]');
-        expect(dialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
-        fireEvent.keyDown(window, { key: 'Escape' });
-
-        // Phase 2: Interactive 3-Ring Header live updates & breakdown popover across portrait & landscape
+        // Phase 2 + 7B: Click/tap-only 3-Ring Header breakdown popover with portrait + landscape scroll bounds
         const ringsButton = screen.getByRole('button', {
           name: 'Daily activity rings summary',
         });
@@ -475,6 +469,10 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.getByTestId('productivity-score-value'),
         ).toHaveTextContent('58');
 
+        // Hover does not flicker open; click opens with portrait + landscape scroll caps
+        fireEvent.mouseEnter(ringsButton);
+        expect(ringsButton).toHaveAttribute('aria-expanded', 'false');
+
         fireEvent.click(ringsButton);
         const ringsDialog = screen.getByRole('dialog', {
           name: 'Daily activity rings breakdown',
@@ -482,6 +480,9 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(ringsDialog.className).toContain('z-50');
         expect(ringsDialog.className).toContain('max-w-[calc(100vw-2rem)]');
         expect(ringsDialog.className).toContain('max-h-[calc(100dvh-4.5rem)]');
+        expect(ringsDialog.className).toContain(
+          '[@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-3.75rem)]',
+        );
         expect(ringsDialog.className).toContain('overflow-y-auto');
 
         // Updating goal inside popover recalculates score live
@@ -494,7 +495,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(ringsButton).toHaveAttribute('aria-expanded', 'false');
 
-        // Phase 3B: Header Account/Sync Pill, viewport-bounded modal & isolated user switching
+        // Phase 3B + 7B: Header Account Pill, viewport-bounded modal, Backup & More Tools, isolated user switching
         vi.useRealTimers();
         const accountButton = screen.getByTestId('account-sync-pill');
         expect(accountButton).toBeInTheDocument();
@@ -505,8 +506,14 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         });
         expect(accountDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
         expect(accountDialog.className).toContain('overflow-y-auto');
+        expect(
+          screen.getByRole('button', { name: /Backup & Data/i }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: /Focus Sounds/i }),
+        ).toBeInTheDocument();
 
-        fireEvent.change(screen.getByLabelText('Local Profile Name'), {
+        fireEvent.change(screen.getByLabelText('Offline Profile Name'), {
           target: { value: 'Study Buddy' },
         });
         fireEvent.click(
@@ -527,7 +534,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           screen.queryByRole('dialog', { name: 'Accounts and cloud sync' }),
         ).not.toBeInTheDocument();
 
-        // Phase 6: Landscape two-column optimization + SubAppDrawer overlay (keeps timer uninterrupted)
+        // Phase 6 + 7B: Landscape two-column optimization + SubAppDrawer opened from Account modal (keeps timer uninterrupted)
         fireEvent.click(screen.getByRole('tab', { name: 'Timer' }));
         const timerGrid = document.querySelector('#panel-timer .grid');
         expect(timerGrid?.className).toContain('orientation:landscape');
@@ -538,7 +545,7 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
           'Focusing',
         );
 
-        fireEvent.keyDown(window, { key: 'k', metaKey: true });
+        fireEvent.click(accountButton);
         fireEvent.click(
           screen.getByRole('button', { name: /Backup & Data/i }),
         );
