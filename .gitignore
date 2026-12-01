@@ -13,10 +13,15 @@ coverage/
 # TypeScript
 *.tsbuildinfo
 
-# Environment Variables
+# Environment Variables & Local Files
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+Secret/
+secret/
 
 # Debug Logs
 npm-debug.log*
