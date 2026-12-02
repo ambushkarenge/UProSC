@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../App';
 import { useAppStore } from '../../../store/useAppStore';
+import { getLogicalStudyDate } from '../../../utils/date';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -51,12 +52,22 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       'Tasks: 0/1 (0%)',
     );
 
-    // Check off task -> Tasks hits 100%, Score = 35% of 100 = 35
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Mark "Practice Physics Set" complete',
-      }),
-    );
+    // Check off task -> 44x44px touch target, Tasks hits 100%, Score = 35% of 100 = 35
+    const taskCheckbox = screen.getByRole('checkbox', {
+      name: 'Mark "Practice Physics Set" complete',
+    });
+    expect(taskCheckbox.className).toContain('min-h-[44px]');
+    expect(taskCheckbox.className).toContain('min-w-[44px]');
+    expect(
+      screen.getByRole('button', { name: 'Edit task Practice Physics Set' })
+        .className,
+    ).toContain('min-h-[44px]');
+    expect(
+      screen.getByRole('button', { name: 'Delete task Practice Physics Set' })
+        .className,
+    ).toContain('min-h-[44px]');
+
+    fireEvent.click(taskCheckbox);
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
       'Tasks: 1/1 (100%)',
     );
@@ -64,13 +75,18 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       screen.getByTestId('productivity-score-value'),
     ).toHaveTextContent('35');
 
-    // Filter Done vs Active
+    // Filter Done vs Active inside Tasks panel
+    const tasksSection = screen.getByLabelText('Tasks for selected day');
     const filterGroup = screen.getByRole('group', { name: 'Filter tasks' });
     fireEvent.click(within(filterGroup).getByRole('button', { name: 'active' }));
-    expect(screen.queryByText('Practice Physics Set')).not.toBeInTheDocument();
+    expect(
+      within(tasksSection).queryByText('Practice Physics Set'),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(within(filterGroup).getByRole('button', { name: 'done' }));
-    expect(screen.getByText('Practice Physics Set')).toBeInTheDocument();
+    expect(
+      within(tasksSection).getByText('Practice Physics Set'),
+    ).toBeInTheDocument();
   });
 
   it('creates a Multi-Day Split plan, previews division, shows calendar spans, edits, and deletes cleanly', () => {
@@ -116,10 +132,31 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     fireEvent.click(screen.getByRole('button', { name: 'Jump to Today' }));
     expect(screen.getByText('Day 2/3 · 3 pages')).toBeInTheDocument();
 
-    // Delete Multi-Day Plan removes both plan and all 3 slice tasks
+    // Delete Multi-Day Plan asks for confirmation first; Cancel keeps plan + tasks; Confirm removes both
+    const deletePlanTrigger = screen.getByRole('button', {
+      name: 'Delete multi-day plan Read Organic Chem',
+    });
+    expect(deletePlanTrigger.className).toContain('min-h-[44px]');
+    fireEvent.click(deletePlanTrigger);
+
+    expect(
+      screen.getByText('Delete this plan and its tasks?'),
+    ).toBeInTheDocument();
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(1);
+    expect(useAppStore.getState().tasks).toHaveLength(3);
+
+    fireEvent.click(
+      within(screen.getByLabelText('Multi-day task plans')).getByRole(
+        'button',
+        { name: 'Cancel' },
+      ),
+    );
+    expect(useAppStore.getState().multiDayPlans).toHaveLength(1);
+
+    fireEvent.click(deletePlanTrigger);
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Delete multi-day plan Read Organic Chem',
+        name: 'Confirm delete multi-day plan Read Organic Chem',
       }),
     );
     expect(useAppStore.getState().multiDayPlans).toHaveLength(0);
@@ -289,8 +326,16 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     });
     fireEvent.click(within(eventModal).getByRole('button', { name: 'Add Event' }));
 
-    expect(screen.getByText('Biology Final Exam')).toBeInTheDocument();
-    expect(screen.getByText('Auditorium 1')).toBeInTheDocument();
+    const todayStr = getLogicalStudyDate(Date.now());
+    const eventsSection = screen.getByLabelText('Classes and events');
+    expect(within(eventsSection).getByText('Biology Final Exam')).toBeInTheDocument();
+    expect(within(eventsSection).getByText('Auditorium 1')).toBeInTheDocument();
+    expect(screen.getByTestId(`calendar-dot-event-${todayStr}`)).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('calendar-selected-day-list')).getByText(
+        'Biology Final Exam',
+      ),
+    ).toBeInTheDocument();
     // Ring 2 To-Do ratio remains untouched (0/0)!
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
       'Tasks: 0/0 (0%)',
@@ -307,7 +352,7 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
       target: { value: 'Biology Lab Final' },
     });
     fireEvent.click(within(editModal).getByRole('button', { name: 'Save Event' }));
-    expect(screen.getByText('Biology Lab Final')).toBeInTheDocument();
+    expect(within(eventsSection).getByText('Biology Lab Final')).toBeInTheDocument();
 
     // Import an .ics calendar file cleanly
     const icsPayload = [
@@ -331,7 +376,12 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     expect(
       await screen.findByText(/Imported 1 new and 0 updated event/i),
     ).toBeInTheDocument();
-    expect(screen.getByText('Robotics Club Meeting')).toBeInTheDocument();
+    expect(within(eventsSection).getByText('Robotics Club Meeting')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('calendar-upcoming-week')).getByText(
+        'Robotics Club Meeting',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
       'Tasks: 0/0 (0%)',
     );
@@ -340,6 +390,57 @@ describe('TodoTab — Phase 4 Tasks, Multi-Day Split, Calendar & .ics Export', (
     fireEvent.click(
       screen.getByRole('button', { name: 'Delete event Robotics Club Meeting' }),
     );
-    expect(screen.queryByText('Robotics Club Meeting')).not.toBeInTheDocument();
+    expect(
+      within(eventsSection).queryByText('Robotics Club Meeting'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders readable dot indicators on calendar cells, selected-day agenda, and Upcoming This Week 7-day lookahead', () => {
+    useAppStore.getState().addTask({
+      title: 'Today Calculus Prep',
+      logicalDate: '2026-11-29',
+      priority: 'high',
+    });
+    useAppStore.getState().addTask({
+      title: 'Week Day 4 Essay',
+      logicalDate: '2026-12-03',
+      priority: 'medium',
+      scheduledTime: '18:00',
+    });
+    useAppStore.getState().addTask({
+      title: 'Far Future Beyond 7d',
+      logicalDate: '2026-12-10',
+      priority: 'low',
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'To-Do' }));
+
+    // Calendar cell uses clean dot indicator (no cluttered 0/1 fraction box)
+    const todayCell = screen.getByTestId('calendar-day-2026-11-29');
+    expect(todayCell).not.toHaveTextContent('0/1');
+    const todayTaskDot = screen.getByTestId('calendar-dot-task-2026-11-29');
+    expect(todayTaskDot.className).toContain('bg-rose-500');
+
+    // Quick toggle from Selected Day Agenda completes Today's task and turns dot emerald
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Quick toggle "Today Calculus Prep"' }),
+    );
+    expect(screen.getByTestId('calendar-dot-task-2026-11-29').className).toContain(
+      'bg-emerald-500',
+    );
+
+    // Upcoming This Week shows items inside Today..+6 and omits day +11
+    const upcoming = screen.getByTestId('calendar-upcoming-week');
+    expect(within(upcoming).getByText('Week Day 4 Essay')).toBeInTheDocument();
+    expect(
+      within(upcoming).queryByText('Far Future Beyond 7d'),
+    ).not.toBeInTheDocument();
+
+    // Clicking the day inside Upcoming This Week selects Dec 3
+    fireEvent.click(within(upcoming).getByRole('button', { name: /Dec 3/i }));
+    expect(
+      screen.getByRole('heading', { name: 'Tasks for Dec 3' }),
+    ).toBeInTheDocument();
   });
 });

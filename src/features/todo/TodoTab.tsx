@@ -167,6 +167,9 @@ export function TodoTab() {
   const [editingPlan, setEditingPlan] = useState<MultiDayTaskPlan | null>(null);
   const [eventComposerOpen, setEventComposerOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [confirmDeletePlanId, setConfirmDeletePlanId] = useState<string | null>(
+    null,
+  );
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   // Keep 5:00 AM logical day live and advance selectedDate automatically if sitting on Today
@@ -206,6 +209,7 @@ export function TodoTab() {
     setEditingPlan(null);
     setEventComposerOpen(false);
     setEditingEvent(null);
+    setConfirmDeletePlanId(null);
     setStatusBanner(null);
   }, [activeUserId]);
 
@@ -701,7 +705,7 @@ export function TodoTab() {
                           : 'border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-950/70'
                       }`}
                     >
-                      <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
                         <button
                           type="button"
                           role="checkbox"
@@ -712,13 +716,17 @@ export function TodoTab() {
                               : `Mark "${task.title}" complete`
                           }
                           onClick={() => toggleTask(task.id)}
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                            task.completed
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-slate-300 bg-white text-transparent hover:border-emerald-500 dark:border-slate-600 dark:bg-slate-900'
-                          }`}
+                          className="-my-1.5 -ml-1.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30"
                         >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
+                              task.completed
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-slate-300 bg-white text-transparent dark:border-slate-600 dark:bg-slate-900'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
                         </button>
 
                         <div className="min-w-0">
@@ -769,7 +777,7 @@ export function TodoTab() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -778,17 +786,17 @@ export function TodoTab() {
                             setComposerOpen(true);
                           }}
                           aria-label={`Edit task ${task.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteTask(task.id)}
                           aria-label={`Delete task ${task.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
                     </li>
@@ -891,7 +899,7 @@ export function TodoTab() {
                         )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -899,17 +907,17 @@ export function TodoTab() {
                             setEventComposerOpen(true);
                           }}
                           aria-label={`Edit event ${ev.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteCalendarEvent(ev.id)}
                           aria-label={`Delete event ${ev.title}`}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
                     </li>
@@ -979,32 +987,70 @@ export function TodoTab() {
                           </p>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <span className="mr-1 tabular-nums text-xs font-bold text-slate-700 dark:text-slate-200">
                             {doneSlices}/{totalSlices}
                           </span>
                           <button
                             type="button"
                             onClick={() => {
+                              setConfirmDeletePlanId(null);
                               setEditingTask(null);
                               setEditingPlan(plan);
                               setComposerOpen(true);
                             }}
                             aria-label={`Edit multi-day plan ${plan.title}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteMultiDayPlan(plan.id)}
+                            onClick={() =>
+                              setConfirmDeletePlanId((curr) =>
+                                curr === plan.id ? null : plan.id,
+                              )
+                            }
                             aria-label={`Delete multi-day plan ${plan.title}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                            aria-expanded={confirmDeletePlanId === plan.id}
+                            className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
                           >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
+
+                      {confirmDeletePlanId === plan.id && (
+                        <div
+                          data-testid={`confirm-delete-plan-${plan.id}`}
+                          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/90 px-3 py-2 text-xs text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-100"
+                        >
+                          <span className="font-semibold">
+                            Delete this plan and its tasks?
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeletePlanId(null)}
+                              className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                deleteMultiDayPlan(plan.id);
+                                setConfirmDeletePlanId(null);
+                                setStatusBanner(`Deleted plan "${plan.title}".`);
+                              }}
+                              aria-label={`Confirm delete multi-day plan ${plan.title}`}
+                              className="inline-flex min-h-[44px] items-center rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-500"
+                            >
+                              Delete Plan
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                         <div
@@ -1041,6 +1087,7 @@ export function TodoTab() {
             onAddTaskOnDate={(date) => openNewSingleComposer(date)}
             onAddEventOnDate={(date) => openNewEventComposer(date)}
             onExportDayIcs={handleExportDateIcs}
+            onToggleTask={toggleTask}
           />
         </div>
       </div>

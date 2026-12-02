@@ -420,16 +420,31 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(within(taskDialog).getByText('Reminder')).toBeInTheDocument();
         fireEvent.keyDown(window, { key: 'Escape' });
 
-        // Quick-add task, toggle complete -> Tasks goal updates, and Calendar collapses/expands cleanly
+        // Quick-add task, Phase 7F 44x44px touch targets, dot calendar indicator, Upcoming This Week & Calendar collapse/expand
         fireEvent.change(screen.getByLabelText('Quick add task title'), {
           target: { value: 'Profile Check Task' },
         });
         fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-        fireEvent.click(
-          screen.getByRole('checkbox', {
-            name: 'Mark "Profile Check Task" complete',
-          }),
-        );
+        const profileTaskCheckbox = screen.getByRole('checkbox', {
+          name: 'Mark "Profile Check Task" complete',
+        });
+        expect(profileTaskCheckbox.className).toContain('min-h-[44px]');
+        expect(profileTaskCheckbox.className).toContain('min-w-[44px]');
+        expect(
+          screen.getByRole('button', { name: 'Edit task Profile Check Task' })
+            .className,
+        ).toContain('min-h-[44px]');
+        expect(
+          screen.getByRole('button', { name: 'Delete task Profile Check Task' })
+            .className,
+        ).toContain('min-h-[44px]');
+        expect(
+          screen.getByTestId('calendar-dot-task-2026-11-26'),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByTestId('calendar-upcoming-week'),
+        ).toBeInTheDocument();
+        fireEvent.click(profileTaskCheckbox);
         expect(screen.getByTestId('todo-ring2-pill')).toHaveTextContent(
           'Tasks: 1/1 (100%)',
         );
