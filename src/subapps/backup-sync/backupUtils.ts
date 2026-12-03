@@ -251,7 +251,7 @@ export function validateAndParseUserBackup(rawText: string): BackupParseResult {
   if (candidate.format !== BACKUP_FORMAT) {
     return {
       ok: false,
-      error: `Unsupported backup format. Expected "${BACKUP_FORMAT}".`,
+      error: 'Unsupported backup file format. Please choose a UProSC backup file.',
     };
   }
   if (candidate.version !== BACKUP_VERSION) {

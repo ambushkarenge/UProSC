@@ -60,4 +60,61 @@ describe('Phase 6 PWA, Offline & Landscape Audit', () => {
     expect(css).toContain('color-scheme: light dark');
     expect(css).toContain('input[type="number"]');
   });
+
+  it('ships Phase 7E D1 OAuth/calendar migration, pre-paint theme script, and keeps UI copy free of developer jargon', () => {
+    const html = readProjectFile('index.html');
+    expect(html).toContain('uprosc:theme-preference');
+    expect(
+      fs.existsSync(
+        path.join(ROOT_DIR, 'migrations/0001_multi_user_sync.sql'),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(
+          ROOT_DIR,
+          'migrations/0002_calendar_events_and_google_oauth.sql',
+        ),
+      ),
+    ).toBe(true);
+
+    const uiFilesToAudit = [
+      'src/components/Header/AppHeader.tsx',
+      'src/components/Header/AccountSyncModal.tsx',
+      'src/features/timer/TimerTab.tsx',
+      'src/features/timer/FullScreenClock.tsx',
+      'src/features/timer/SubjectManager.tsx',
+      'src/features/todo/TodoTab.tsx',
+      'src/features/todo/CalendarView.tsx',
+      'src/features/todo/TaskComposerModal.tsx',
+      'src/features/todo/EventComposerModal.tsx',
+      'src/features/habits/HabitsTab.tsx',
+      'src/features/habits/ConsistencyHeatmap.tsx',
+      'src/subapps/backup-sync/BackupSyncSubApp.tsx',
+      'src/subapps/ambient-audio/ambientAudioEngine.ts',
+    ];
+    const forbiddenUserCopy = [
+      'Wake Lock',
+      'IndexedDB',
+      'Cache API',
+      'OAuth 2.0',
+      'PKCE',
+      'VALARM',
+      'CRDT',
+      'Web Audio',
+      'Scope ID',
+      'zero-item rule',
+    ];
+
+    for (const relPath of uiFilesToAudit) {
+      // Strip comments so JSDoc technical notes don't trigger false positives on UI text checks
+      const raw = readProjectFile(relPath);
+      const codeWithoutComments = raw
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|\s)\/\/.*$/gm, '');
+      for (const term of forbiddenUserCopy) {
+        expect(codeWithoutComments).not.toContain(term);
+      }
+    }
+  });
 });

@@ -264,8 +264,9 @@ Per the user's learning cadence, each sub-phase (`7A` through `7H`) requires a *
 - **Goal:** Prevent overlapping month labels in `ConsistencyHeatmap` (`habitStats.ts` spacing + `whitespace-nowrap`), lock the Day Inspector strictly to the clicked date (eliminating hover jumps), enlarge mobile habit grid squares (`20px+` auto-scrolled to latest week) + add Day Inspector date steppers, and move Habit Edit/Archive/Delete into a `44×44px` `⋯` menu with Delete confirmation.
 - **Files:** `[MODIFY]` `src/utils/habitStats.ts`, `src/features/habits/ConsistencyHeatmap.tsx`, `src/features/habits/HabitsTab.tsx`, `src/utils/__tests__/habitStats.test.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`.
 
-#### Phase 7H: Cross-Platform Matrix Tests, Full Audit & Shared Memory Sync
+#### Phase 7H (Complete): Cross-Platform Matrix Tests, Full Audit & Shared Memory Sync
 - **Goal:** Update and add unit, worker/OAuth, feature, and 8-profile (`macOS`, `Windows`, `iOS`, `Android` × `Portrait`, `Landscape` × `Light`/`Dark`) tests, audit all UI copy against **`Symbol > Student Language > Developer Language`**, run full `tsc`, `vitest`, and `vite build`, and update `AGENT.md`, `PLAN.md`, and `PROGRESS.md`.
+- **Files:** `[MODIFY]` `src/subapps/ambient-audio/ambientAudioEngine.ts`, `src/subapps/backup-sync/backupUtils.ts`, `src/subapps/backup-sync/BackupSyncSubApp.tsx`, `src/subapps/backup-sync/__tests__/backupSync.test.tsx`, `src/__tests__/pwaAudit.test.ts`, `src/__tests__/crossPlatformLayout.test.tsx`, `AGENT.md`, `PLAN.md`, `PROGRESS.md`.
 
 ---
 

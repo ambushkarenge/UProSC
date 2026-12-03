@@ -325,7 +325,7 @@ class AmbientAudioEngine {
       this.lastError =
         error instanceof Error
           ? error.message
-          : 'Unable to initialize Web Audio synthesizer.';
+          : 'Unable to start Focus Sounds on this device.';
     }
     this.notify();
   }

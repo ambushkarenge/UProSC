@@ -76,6 +76,7 @@ export function BackupSyncSubApp(_props: SubAppComponentProps) {
   const multiDayPlans = useAppStore((s) => s.multiDayPlans);
   const habits = useAppStore((s) => s.habits);
   const dDayGoals = useAppStore((s) => s.dDayGoals);
+  const calendarEvents = useAppStore((s) => s.calendarEvents ?? []);
   const activeTimer = useAppStore((s) => s.activeTimer);
   const activeTimerUpdatedAt = useAppStore((s) => s.activeTimerUpdatedAt);
   const stateUpdatedAt = useAppStore((s) => s.stateUpdatedAt);
@@ -317,6 +318,9 @@ export function BackupSyncSubApp(_props: SubAppComponentProps) {
             <span className="rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
               {dDayGoals.length} goals
             </span>
+            <span className="rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+              {calendarEvents.length} events
+            </span>
           </div>
         </div>
       </section>
@@ -371,8 +375,8 @@ export function BackupSyncSubApp(_props: SubAppComponentProps) {
 
         <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
           Includes only <strong>{activeProfile.displayName}</strong>&apos;s
-          subjects, study logs, tasks, multi-day plans ({multiDayPlans.length}),
-          habits, and countdown goals.
+          subjects, study logs, tasks, calendar events ({calendarEvents.length}),
+          multi-day plans ({multiDayPlans.length}), habits, and countdown goals.
         </p>
 
         {/* Import / Restore */}

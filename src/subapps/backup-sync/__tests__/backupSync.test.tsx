@@ -66,6 +66,14 @@ describe('User-Scoped Backup & Sync Diagnostics Sub-App', () => {
       priority: 'high',
     });
     storeA.toggleTask(taskA.id);
+    storeA.addCalendarEvent({
+      title: 'Mechanics Lab',
+      startDate: '2026-11-27',
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:30',
+      category: 'class',
+    });
 
     const backupA = buildUserBackupPayload(
       extractPersistedAppData(useAppStore.getState()),
@@ -113,6 +121,9 @@ describe('User-Scoped Backup & Sync Diagnostics Sub-App', () => {
     expect(useAppStore.getState().habits[0]?.completedDates['2026-11-26']).toBe(
       true,
     );
+    expect(useAppStore.getState().calendarEvents?.map((e) => e.title)).toEqual([
+      'Mechanics Lab',
+    ]);
 
     // Replace mode replaces User B's data with backupA only (removing Literature)
     fireEvent.change(textarea, { target: { value: JSON.stringify(backupA) } });

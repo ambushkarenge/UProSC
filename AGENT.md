@@ -33,7 +33,7 @@ The user is learning web development simultaneously while building UProSC. Follo
    - Apply this rule consistently across Focus Sessions, Daily Activity logs, Today's To-Do tasks, Habits/Streaks/Heatmap, and Study Pace warnings. (Do **not** add a customizable day-reset setting — the user knows the day resets at 5:00 AM.)
 4. **Rings & Productivity Score:**
    - **Ring 1 (Focus Time):** `loggedStudyMinutesToday / dailyStudyGoalMinutes` (includes live active session progress; strictly excludes non-study Day-Audit activities such as Sleep, Gym, or Other).
-   - **Ring 2 (Tasks):** `completedTasksToday / totalTasksDueToday`.
+   - **Ring 2 (Tasks):** `completedTasksToday / totalTasksDueToday` (scheduled `CalendarEvent` classes, exams, and meetings remain strictly isolated from Ring 2 counts and Productivity Score).
    - **Ring 3 (Habits):** `completedHabitsToday / totalActiveHabitsToday`.
    - **Zero-Item Rule:** When `totalTasksDueToday === 0` or `totalActiveHabitsToday === 0`, that ring displays `0%` (never `100%`).
    - **Productivity Score (0–100):** `45% Focus + 35% To-Do + 20% Habits` (each ring capped at `100%`). Streak multiplier bonus is currently deferred (keep `score.ts` cleanly structured to allow adding it later).
@@ -44,7 +44,7 @@ The user is learning web development simultaneously while building UProSC. Follo
 6. **Visual Theme:**
    - **System-adaptive + Manual Toggle (`system` / `light` / `dark`)** via Tailwind class-based `.dark` (`@custom-variant dark`), respecting `env(safe-area-inset-*)` for mobile notches/home indicators and landscape short viewports.
 7. **Multi-User Isolation & Low-Traffic Sync:**
-   - All persisted data (`uprosc-app-state:${userId}`, `uprosc:active-timer-mirror:${userId}`, subjects, sessions, tasks, multi-day plans, habits, D-Day, settings) MUST be strictly isolated per `userId` — switching users must never leak data.
+   - All persisted data (`uprosc-app-state:${userId}`, `uprosc:active-timer-mirror:${userId}`, subjects, sessions, tasks, reminders, calendar events, multi-day plans, habits, D-Day, settings) MUST be strictly isolated per `userId` — switching users must never leak data.
    - Persist locally first (IndexedDB + `localStorage` active-timer mirror + `pagehide`/`visibilitychange` flush) and keep the active user signed in across browser/tab closes so zero data is lost.
    - Sync across devices via **lightweight periodic sync + user-forced "Sync Now"** without excessive traffic: never sync on every timer second or UI tap; use dirty flags, revision/ETag checks (zero payload when unchanged), visibility-gated periodic intervals, and per-entity `updatedAt` / `deletedAt` tombstone deltas.
    - Account switcher & Sync status pill live in the persistent header/popover/modal — never add extra navigation tabs.
@@ -58,7 +58,7 @@ The user is learning web development simultaneously while building UProSC. Follo
 
 ## 4. Environment, Git & Deployment Guardrails
 - **Node/npm `PATH`:** Node (`v26.12.0`) and npm (`11.20.0`) are installed via Homebrew at `/opt/homebrew/bin`, which is not on default non-interactive sandbox `PATH`. Always prefix shell commands with `export PATH="/opt/homebrew/bin:$PATH"`.
-- **Hosting & Sync Backend Target:** **GitHub + Cloudflare Workers (Static Assets + Worker API `/api/*` + Cloudflare D1 SQLite)** — Option 1 confirmed for Phase 3B sync and Day-1 hosting (unlimited static assets + 100k Worker req/day + 5M D1 reads/day free, never sleeps, same-origin; Service Worker + IndexedDB make the app run 100% offline once cached).
+- **Hosting & Sync Backend Target:** **GitHub + Cloudflare Workers (Static Assets + Worker API `/api/*`, including `/api/auth/*`, `/api/sync*`, and `/api/google-calendar/*` + Cloudflare D1 SQLite via `migrations/0001_multi_user_sync.sql` & `migrations/0002_calendar_events_and_google_oauth.sql`)** — Option 1 confirmed for sync and Day-1 hosting (unlimited static assets + 100k Worker req/day + 5M D1 reads/day free, never sleeps, same-origin; Service Worker + IndexedDB make the app run 100% offline once cached).
 - **Git Remote & Account Guardrail:** Do **NOT** reconfigure `origin` or modify GitHub/Cloudflare account settings automatically. Follow the **End-of-Phase Checklist** above (`commit` locally and `git push origin main`, prompting once for sandbox network approval unless the user runs it themselves).
 - **Verification & Cross-Platform Testing Discipline:**
   - Run `npx tsc --noEmit`, `npx vitest run`, and `npm run build` after changes and never mark a phase done with failing checks.

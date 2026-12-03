@@ -574,6 +574,11 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         expect(
           screen.getByRole('button', { name: /Focus Sounds/i }),
         ).toBeInTheDocument();
+        expect(
+          within(accountDialog).getByRole('region', {
+            name: 'Google Calendar sync',
+          }),
+        ).toBeInTheDocument();
 
         fireEvent.change(screen.getByLabelText('Offline Profile Name'), {
           target: { value: 'Study Buddy' },
@@ -586,10 +591,11 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
             DEFAULT_LOCAL_USER_ID,
           );
         });
-        // New user profile starts clean without leaking User 1's tasks, habits, or sessions
+        // New user profile starts clean without leaking User 1's tasks, events, habits, or sessions
         expect(useAppStore.getState().sessions).toHaveLength(0);
         expect(useAppStore.getState().tasks).toHaveLength(0);
         expect(useAppStore.getState().habits).toHaveLength(0);
+        expect(useAppStore.getState().calendarEvents ?? []).toHaveLength(0);
 
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(

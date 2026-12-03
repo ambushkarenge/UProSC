@@ -1,6 +1,6 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 7G Complete — Paused Before Phase 7H** (waiting for user's go-ahead for **Phase 7H**).  
+**Current Status:** **Phases 1–7H Complete** (full cross-platform verification, UI jargon audit, and shared memory docs synced).  
 **Last Updated:** 2026-12-03
 
 ---
@@ -85,11 +85,15 @@
   - Updated `src/features/timer/TimerTab.tsx`, `src/features/todo/TodoTab.tsx`, and `src/features/habits/HabitsTab.tsx` (collapsed oversized top intro banner cards into compact single-row symbol-led status strips)
   - Tests updated: `src/components/Header/__tests__/AppHeader.test.tsx` (narrow `320px` single-row header, click-only popover, Option 1A modal tools launch), `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`, `src/features/todo/__tests__/TodoTab.test.tsx`, and `src/features/habits/__tests__/HabitsTab.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted, Next.js `.gitignore` replaced, and standalone `src/components/SubAppHost/AppLauncherPopover.tsx` removed (relocated to `AccountSyncModal`).
-- **Verified Local Toolchain & Phase 7G Checks:**
+- **Verified Local Toolchain & Phase 7H Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`139` tests across `29` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
-  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `686.42 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+  - `npx vitest run` passing (`140` tests across `29` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
+  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `686.66 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+- **Phase 7H Implemented Files & Audit Summary:**
+  - Audited all UI/client source modules (`src/components`, `src/features`, `src/subapps`, `src/sync`, `src/App.tsx`) against **`Symbol > Student Language > Developer Language`**; cleaned residual user-visible messages in `src/subapps/ambient-audio/ambientAudioEngine.ts` and `src/subapps/backup-sync/backupUtils.ts` and added `calendarEvents` scope count/description display to `src/subapps/backup-sync/BackupSyncSubApp.tsx`
+  - Updated `src/subapps/backup-sync/__tests__/backupSync.test.tsx` (`CalendarEvent` backup merge/replace isolation), `src/__tests__/crossPlatformLayout.test.tsx` (Google Calendar card & `calendarEvents` user isolation across all 8 profiles), and `src/__tests__/pwaAudit.test.ts` (pre-paint theme script, D1 `0002` migration check, and automated UI developer-jargon regression test across 13 UI source files)
+  - Synchronized `AGENT.md`, `PLAN.md`, and `PROGRESS.md` across all Phase 7A–7H deliverables
 - **Phase 7G Implemented Files & Features:**
   - Updated `src/utils/habitStats.ts` (enforced `MIN_MONTH_LABEL_COL_GAP = 2` week columns between heatmap month labels and deferred partial Week 0 label when Week 1 contains the 1st of a new month so labels never overlap)
   - Updated `src/features/habits/ConsistencyHeatmap.tsx` (removed `hoveredDate` hover-jump behavior so Day Inspector stays locked strictly to the clicked/selected date; added `min-h-[44px] min-w-[44px]` `Previous day` / `Next day` date steppers; enlarged heatmap cells to `20px` `h-5 w-5 rounded-[5px]` with `whitespace-nowrap` month headers and automatic right-scroll to latest week)
@@ -182,7 +186,7 @@
   - [x] **Landscape Optimization** (compact short-viewport header/nav + user/sync controls, left/right safe areas, two-column landscape layouts across tabs & full-screen clock)
   - [x] Cross-platform Portrait & Landscape tests (macOS, Windows, iOS, Android)
   - [x] Automated offline PWA, manifest/SW, multi-user isolation & sync diagnostics audit (`pwaAudit.test.ts`, `backupSync.test.tsx`, `syncWorker.test.ts`; live physical device / Airplane Mode / Lighthouse verification on `https://uprosc.ambush-darth.workers.dev` remains manual after push)
-- [ ] **Phase 7 (7A–7H): UX Overhaul, Reminders, Google Calendar OAuth Sync & UI Bug Fixes** *(UI Priority across all phases: `Symbol > Student Language > Developer Language`)*
+- [x] **Phase 7 (7A–7H): UX Overhaul, Reminders, Google Calendar OAuth Sync & UI Bug Fixes** *(UI Priority across all phases: `Symbol > Student Language > Developer Language`)*
   - [x] **Phase 7A:** Manual `Light / Dark / System` theme switcher + exhaustive symbol-first, plain-student-language UI overhaul across every screen/component (eliminating all developer/internal jargon; fixed `5:00 AM` rollover retained without a reset-hour setting)
   - [x] **Phase 7B (Option 1A):** Single-row `320px+` sticky header, click-only Activity Rings popover + portrait `max-h` scrolling, slim tab header strips, remove 9-dot/`⌘K` header clutter, and move Backup & Data + **"More Tools"** inside `AccountSyncModal`
   - [x] **Phase 7C:** Focus Sounds toggle on Timer screen, single-row scrollable subject selector, `44×44px` subject `⋯` menu + Delete confirmation, and Discard confirmation/Undo on Timer & Full-Screen Clock
@@ -190,7 +194,7 @@
   - [x] **Phase 7E:** Scheduled `CalendarEvent`s (classes/exams/meetings synced via D1), two-way **Google Calendar OAuth 2.0** sync (`worker/googleCalendar.ts` + D1 `migrations/0002_calendar_events_and_google_oauth.sql`), and Calendar Import/Export
   - [x] **Phase 7F:** Clean symbol/dot indicators on Calendar grid, Upcoming 7-Day schedule & tasks list directly below calendar, and `44×44px` task row controls
   - [x] **Phase 7G:** Habits `⋯` safety menu + Delete confirmation, larger touch-friendly mobile Habit Grid squares + Day Inspector date steppers, fix colliding month labels, and lock Day Inspector on click (no hover jump)
-  - [ ] **Phase 7H:** Cross-platform Portrait & Landscape matrix tests (`macOS`, `Windows`, `iOS`, `Android` × `Light`/`Dark`), UI `Symbol > Student Language > Developer Language` audit, full `tsc`/`vitest`/`build` pass, and updated `AGENT.md`/`PLAN.md`/`PROGRESS.md`
+  - [x] **Phase 7H:** Cross-platform Portrait & Landscape matrix tests (`macOS`, `Windows`, `iOS`, `Android` × `Light`/`Dark`), UI `Symbol > Student Language > Developer Language` audit, full `tsc`/`vitest`/`build` pass, and updated `AGENT.md`/`PLAN.md`/`PROGRESS.md`
 
 ---
 
@@ -232,8 +236,12 @@
 - **2026-12-01 — Phase 7E Implemented & Verified:** Added per-user `CalendarEvent` scheduling (classes, exams, meetings isolated from To-Do Ring counts) synced via D1 and JSON backups (`EventComposerModal.tsx`, `calendarEvents.ts`, `TodoTab.tsx`, `CalendarView.tsx`); implemented two-way Google Calendar OAuth 2.0 + incremental `syncToken` sync with PKCE S256 and AES-256-GCM encrypted tokens in Cloudflare Worker + D1 (`migrations/0002_calendar_events_and_google_oauth.sql`, `worker/googleCalendar.ts`, `AccountSyncModal.tsx`); added RFC 5545 `.ics` Calendar Import & Event Export (**Import Calendar** / **Export Calendar**). Verified `npx tsc --noEmit`, `npx vitest run` (`137` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 - **2026-12-02 — Phase 7F Implemented & Verified:** Replaced cramped `0/3` grid badges with crisp status dots in `CalendarView.tsx`, added an interactive selected-day agenda + **Upcoming This Week** 7-day lookahead directly beneath the calendar grid, upgraded task/event/plan row checkboxes and Edit/Delete actions in `TodoTab.tsx` and `CalendarView.tsx` to `>= 44×44px` touch targets, and added inline Delete confirmation on Multi-Day plan deletion. Verified `npx tsc --noEmit`, `npx vitest run` (`138` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 - **2026-12-03 — Phase 7G Implemented & Verified:** Prevented heatmap month-label collisions via minimum column spacing (`habitStats.ts`) and `whitespace-nowrap` headers (`ConsistencyHeatmap.tsx`), removed hover-jump behavior so Day Inspector stays click-locked, added `44×44px` Previous/Next date steppers and `20px+` auto-scrolled grid squares, and moved active habit Edit/Archive/Delete into a `44×44px` `⋯` safety menu with Delete confirmation in `HabitsTab.tsx`. Verified `npx tsc --noEmit`, `npx vitest run` (`139` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
+- **2026-12-03 — Phase 7H Implemented & Phase 7 Closed Out:** Completed full UI copy & symbol hierarchy audit (`Symbol > Student Language > Developer Language`) across `ambientAudioEngine.ts`, `backupUtils.ts`, and `BackupSyncSubApp.tsx`, added automated UI jargon regression + D1 migration + pre-paint theme script assertions (`pwaAudit.test.ts`), verified Google Calendar & `CalendarEvent` isolation across Backup & Restore (`backupSync.test.tsx`) and all 8 cross-platform profiles (`crossPlatformLayout.test.tsx`), and synced `AGENT.md`, `PLAN.md`, and `PROGRESS.md`. Verified `npx tsc --noEmit`, `npx vitest run` (`140` tests across `29` test files), `TZ=UTC`/`America/New_York`/`Asia/Kolkata` (`9` files, `41` tests each), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Paused before **Phase 7H** (comprehensive UI jargon audit against `Symbol > Student Language > Developer Language`, full cross-platform 8-profile matrix verification, worker/OAuth + reminder + calendar + habit test audit, and final `AGENT.md` / `PLAN.md` / `PROGRESS.md` sync) — awaiting the user's explicit go-ahead to start Phase 7H.
+All planned Phases **1–7 (7A–7H)** are complete and verified. Optional next actions:
+1. Run final manual cross-platform PWA verification on `https://uprosc.ambush-darth.workers.dev` (iOS Safari Add to Home Screen, Android Chrome install, Airplane Mode offline reload, Lighthouse PWA audit).
+2. If you haven't already on Cloudflare: apply `npx wrangler d1 migrations apply uprosc-db --remote` and upload Google Calendar Worker secrets (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_ENCRYPTION_KEY`) to activate live two-way Google Calendar sync.
+3. Propose any new Phase 8 feature goals whenever ready.
