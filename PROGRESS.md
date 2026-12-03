@@ -1,7 +1,7 @@
 # PROGRESS.md — UProSC Live Status & Memory Log
 
-**Current Status:** **Phase 7F Complete — Paused Before Phase 7G** (waiting for user's go-ahead for **Phase 7G**).  
-**Last Updated:** 2026-12-02
+**Current Status:** **Phase 7G Complete — Paused Before Phase 7H** (waiting for user's go-ahead for **Phase 7H**).  
+**Last Updated:** 2026-12-03
 
 ---
 
@@ -85,11 +85,16 @@
   - Updated `src/features/timer/TimerTab.tsx`, `src/features/todo/TodoTab.tsx`, and `src/features/habits/HabitsTab.tsx` (collapsed oversized top intro banner cards into compact single-row symbol-led status strips)
   - Tests updated: `src/components/Header/__tests__/AppHeader.test.tsx` (narrow `320px` single-row header, click-only popover, Option 1A modal tools launch), `src/components/SubAppHost/__tests__/SubAppHost.test.tsx`, `src/__tests__/App.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`, `src/features/todo/__tests__/TodoTab.test.tsx`, and `src/features/habits/__tests__/HabitsTab.test.tsx`
 - **Removed:** Leftover `.next/` directory deleted, Next.js `.gitignore` replaced, and standalone `src/components/SubAppHost/AppLauncherPopover.tsx` removed (relocated to `AccountSyncModal`).
-- **Verified Local Toolchain & Phase 7F Checks:**
+- **Verified Local Toolchain & Phase 7G Checks:**
   - Node.js `v26.12.0` (`/opt/homebrew/bin/node`), npm `11.20.0`, Git `2.54.0`
   - `npx tsc --noEmit` passing (including `src` and `worker`)
-  - `npx vitest run` passing (`138` tests across `29` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
-  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `682.43 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+  - `npx vitest run` passing (`139` tests across `29` test files, verified across `UTC`, `America/New_York`, `Asia/Kolkata` and `8` cross-platform macOS/Windows/iOS/Android Portrait & Landscape profiles in light/dark/auto themes)
+  - `npm run build` passing (code-split vendor + lazy sub-app chunks, `dist/manifest.webmanifest` with `orientation: "any"`, `dist/sw.js` precaching `16` entries totaling `686.42 KiB` with `/api/` excluded from navigation fallback, and `dist/registerSW.js`)
+- **Phase 7G Implemented Files & Features:**
+  - Updated `src/utils/habitStats.ts` (enforced `MIN_MONTH_LABEL_COL_GAP = 2` week columns between heatmap month labels and deferred partial Week 0 label when Week 1 contains the 1st of a new month so labels never overlap)
+  - Updated `src/features/habits/ConsistencyHeatmap.tsx` (removed `hoveredDate` hover-jump behavior so Day Inspector stays locked strictly to the clicked/selected date; added `min-h-[44px] min-w-[44px]` `Previous day` / `Next day` date steppers; enlarged heatmap cells to `20px` `h-5 w-5 rounded-[5px]` with `whitespace-nowrap` month headers and automatic right-scroll to latest week)
+  - Updated `src/features/habits/HabitsTab.tsx` (upgraded habit checkboxes to `44×44px` `min-h-[44px] min-w-[44px]`, moved active habit `Edit` / `Archive` / `Delete` actions into a `44×44px` `⋯` dropdown menu with `Escape` + outside-click dismissal, and added `HabitDeleteConfirmBar` Delete confirmation across both active and archived habits)
+  - Tests updated: `src/utils/__tests__/habitStats.test.ts` (`>= 2` column month-label gap invariant across `12W`/`16W`/`24W`), `src/features/habits/__tests__/HabitsTab.test.tsx` (`44×44px` `⋯` menu, Delete confirmation/cancel safety, click-locked Day Inspector without hover jumps, `20px+` cells, date steppers), and `src/__tests__/crossPlatformLayout.test.tsx` (Phase 7G layout & touch checks across all 8 profiles)
 - **Phase 7F Implemented Files & Features:**
   - Updated `src/features/todo/CalendarView.tsx` (replaced cluttered per-cell `0/3` fraction pills with crisp task/event status dots `calendar-dot-task-*` / `calendar-dot-event-*` and clean legend, added interactive selected-day agenda & quick-toggle task list `calendar-selected-day-list`, and added **"Upcoming This Week"** 7-day lookahead `calendar-upcoming-week` directly below the calendar grid)
   - Updated `src/features/todo/TodoTab.tsx` (upgraded task checkboxes, Edit/Delete actions across tasks, events, and multi-day plans to `>= 44×44px` `min-h-[44px] min-w-[44px]` touch targets, added inline Delete confirmation with `Cancel` / `Delete Plan` before deleting a Multi-Day plan and its tasks, and wired `onToggleTask` into `CalendarView`)
@@ -184,7 +189,7 @@
   - [x] **Phase 7D:** Task due-time reminders (`reminderMinutesBefore`), in-app alarm/chime, Browser/SW notifications, and calendar file alarms (`.ics` `VALARM`)
   - [x] **Phase 7E:** Scheduled `CalendarEvent`s (classes/exams/meetings synced via D1), two-way **Google Calendar OAuth 2.0** sync (`worker/googleCalendar.ts` + D1 `migrations/0002_calendar_events_and_google_oauth.sql`), and Calendar Import/Export
   - [x] **Phase 7F:** Clean symbol/dot indicators on Calendar grid, Upcoming 7-Day schedule & tasks list directly below calendar, and `44×44px` task row controls
-  - [ ] **Phase 7G:** Habits `⋯` safety menu + Delete confirmation, larger touch-friendly mobile Habit Grid squares + Day Inspector date steppers, fix colliding month labels, and lock Day Inspector on click (no hover jump)
+  - [x] **Phase 7G:** Habits `⋯` safety menu + Delete confirmation, larger touch-friendly mobile Habit Grid squares + Day Inspector date steppers, fix colliding month labels, and lock Day Inspector on click (no hover jump)
   - [ ] **Phase 7H:** Cross-platform Portrait & Landscape matrix tests (`macOS`, `Windows`, `iOS`, `Android` × `Light`/`Dark`), UI `Symbol > Student Language > Developer Language` audit, full `tsc`/`vitest`/`build` pass, and updated `AGENT.md`/`PLAN.md`/`PROGRESS.md`
 
 ---
@@ -226,8 +231,9 @@
 - **2026-12-01 — Phase 7D Implemented & Verified:** Added per-task `reminderMinutesBefore` lead-time reminders across domain types, store actions, multi-day plans, D1 worker sync, and JSON backups (`reminders.ts` + `applyNormalizedTaskSchedule`); built deduplicated `useReminderScheduler.ts` wired into `App.tsx` firing chimes, Service Worker / Notification API alerts, and 1-tap `Done` in-app reminder banners; updated `TaskComposerModal.tsx`, `TodoTab.tsx`, and `icsExport.ts` (`VALARM` triggers) following **`Symbol > Student Language > Developer Language`**. Verified `npx tsc --noEmit`, `npx vitest run` (`126` tests across `27` files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 - **2026-12-01 — Phase 7E Implemented & Verified:** Added per-user `CalendarEvent` scheduling (classes, exams, meetings isolated from To-Do Ring counts) synced via D1 and JSON backups (`EventComposerModal.tsx`, `calendarEvents.ts`, `TodoTab.tsx`, `CalendarView.tsx`); implemented two-way Google Calendar OAuth 2.0 + incremental `syncToken` sync with PKCE S256 and AES-256-GCM encrypted tokens in Cloudflare Worker + D1 (`migrations/0002_calendar_events_and_google_oauth.sql`, `worker/googleCalendar.ts`, `AccountSyncModal.tsx`); added RFC 5545 `.ics` Calendar Import & Event Export (**Import Calendar** / **Export Calendar**). Verified `npx tsc --noEmit`, `npx vitest run` (`137` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 - **2026-12-02 — Phase 7F Implemented & Verified:** Replaced cramped `0/3` grid badges with crisp status dots in `CalendarView.tsx`, added an interactive selected-day agenda + **Upcoming This Week** 7-day lookahead directly beneath the calendar grid, upgraded task/event/plan row checkboxes and Edit/Delete actions in `TodoTab.tsx` and `CalendarView.tsx` to `>= 44×44px` touch targets, and added inline Delete confirmation on Multi-Day plan deletion. Verified `npx tsc --noEmit`, `npx vitest run` (`138` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
+- **2026-12-03 — Phase 7G Implemented & Verified:** Prevented heatmap month-label collisions via minimum column spacing (`habitStats.ts`) and `whitespace-nowrap` headers (`ConsistencyHeatmap.tsx`), removed hover-jump behavior so Day Inspector stays click-locked, added `44×44px` Previous/Next date steppers and `20px+` auto-scrolled grid squares, and moved active habit Edit/Archive/Delete into a `44×44px` `⋯` safety menu with Delete confirmation in `HabitsTab.tsx`. Verified `npx tsc --noEmit`, `npx vitest run` (`139` tests across `29` test files, 3 timezones, and 8 cross-platform Portrait & Landscape profiles), and `npm run build`.
 
 ---
 
 ## 4. Next Immediate Step
-Paused before **Phase 7G** (`ConsistencyHeatmap` non-overlapping month labels, click-locked Day Inspector eliminating hover jumps, larger `20px+` mobile grid squares + Day Inspector date steppers, and Habits `44×44px` `⋯` safety menu with Delete confirmation) — awaiting the user's explicit go-ahead to start Phase 7G.
+Paused before **Phase 7H** (comprehensive UI jargon audit against `Symbol > Student Language > Developer Language`, full cross-platform 8-profile matrix verification, worker/OAuth + reminder + calendar + habit test audit, and final `AGENT.md` / `PLAN.md` / `PROGRESS.md` sync) — awaiting the user's explicit go-ahead to start Phase 7H.

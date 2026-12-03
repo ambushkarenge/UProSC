@@ -473,19 +473,31 @@ describe('Cross-Platform Portrait & Landscape Layout Matrix', () => {
         fireEvent.click(
           screen.getByRole('button', { name: '+ Morning Review' }),
         );
-        fireEvent.click(
-          screen.getByRole('checkbox', {
-            name: 'Mark "Morning Review" complete',
-          }),
-        );
+        const habitCheckbox = screen.getByRole('checkbox', {
+          name: 'Mark "Morning Review" complete',
+        });
+        expect(habitCheckbox.className).toContain('min-h-[44px]');
+        expect(habitCheckbox.className).toContain('min-w-[44px]');
+        expect(
+          screen.getByRole('button', { name: 'More actions for Morning Review' })
+            .className,
+        ).toContain('min-h-[44px]');
+        fireEvent.click(habitCheckbox);
         expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
           'Habits: 1/1 (100%)',
         );
         expect(
           screen.getByRole('grid', { name: 'Daily habit consistency grid' }),
         ).toBeInTheDocument();
+        const heatmapTodayCell = screen.getByTestId('heatmap-day-2026-11-26');
+        expect(heatmapTodayCell.className).toContain('h-5');
+        expect(heatmapTodayCell.className).toContain('w-5');
+        const inspector = screen.getByTestId('heatmap-day-inspector');
         expect(
-          screen.getByTestId('heatmap-day-inspector'),
+          within(inspector).getByRole('button', { name: 'Previous day' }),
+        ).toBeInTheDocument();
+        expect(
+          within(inspector).getByRole('button', { name: 'Next day' }),
         ).toBeInTheDocument();
 
         // Phase 2 + 7B: Click/tap-only 3-Ring Header breakdown popover with portrait + landscape scroll bounds

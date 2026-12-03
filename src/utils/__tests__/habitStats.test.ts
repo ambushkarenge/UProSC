@@ -199,4 +199,24 @@ describe('habitStats — 5-Step Heatmap & 5:00 AM Streak Engine', () => {
     ).toBe(4);
     expect(singleModel.perfectDaysCount).toBe(4);
   });
+
+  it('spaces heatmap month labels at least 2 week columns apart across 12W/16W/24W ranges to avoid overlaps', () => {
+    for (const today of ['2026-11-29', '2026-12-03', '2026-09-01']) {
+      for (const weeks of [12, 16, 24]) {
+        const model = buildConsistencyHeatmap({
+          habits: [],
+          todayLogicalDate: today,
+          weeks,
+        });
+        const labeledIndices = model.columns
+          .map((col, idx) => (col.monthLabel ? idx : -1))
+          .filter((idx) => idx >= 0);
+
+        expect(labeledIndices.length).toBeGreaterThanOrEqual(2);
+        for (let i = 1; i < labeledIndices.length; i += 1) {
+          expect(labeledIndices[i] - labeledIndices[i - 1]).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+  });
 });

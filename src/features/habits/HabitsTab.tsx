@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
   Award,
   Check,
   Flame,
+  MoreHorizontal,
   Pencil,
   Plus,
   Sparkles,
@@ -30,9 +31,49 @@ import {
   QUICK_STARTER_HABITS,
 } from './habitOptions';
 
+function HabitDeleteConfirmBar({
+  habitName,
+  onConfirm,
+  onCancel,
+}: {
+  habitName: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label={`Confirm delete ${habitName}`}
+      className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs dark:border-rose-800 dark:bg-rose-950/50"
+    >
+      <span className="font-medium text-rose-900 dark:text-rose-200">
+        Delete &ldquo;{habitName}&rdquo;? History for this habit will be removed.
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label={`Cancel deleting ${habitName}`}
+          className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          aria-label={`Confirm delete ${habitName}`}
+          className="min-h-[44px] rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-500"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Tab 3 (Habits Workspace):
- * Daily Habits checklist (one-tap check-ins, custom icons/colors, edit/archive/delete)
+ * Daily Habits checklist (one-tap check-ins, custom icons/colors, ⋯ menu with Delete safety)
  * feeding Ring 3, 5:00 AM-aware Current & Best Streak engine, and 5-step Consistency Heatmap.
  */
 export function HabitsTab() {
@@ -54,8 +95,40 @@ export function HabitsTab() {
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [openMenuHabitId, setOpenMenuHabitId] = useState<string | null>(null);
+  const [confirmDeleteHabitId, setConfirmDeleteHabitId] = useState<string | null>(
+    null,
+  );
   const [showArchived, setShowArchived] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const openMenuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenuHabitId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMenuHabitId(null);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        openMenuContainerRef.current &&
+        !openMenuContainerRef.current.contains(target)
+      ) {
+        setOpenMenuHabitId(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('mousedown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('mousedown', handlePointerDown);
+    };
+  }, [openMenuHabitId]);
 
   // Keep 5:00 AM logical study day live across midnight/rollover boundaries
   useEffect(() => {
@@ -78,6 +151,8 @@ export function HabitsTab() {
   useEffect(() => {
     setComposerOpen(false);
     setEditingHabit(null);
+    setOpenMenuHabitId(null);
+    setConfirmDeleteHabitId(null);
     setShowArchived(false);
     setStatusBanner(null);
   }, [activeUserId]);
@@ -346,8 +421,8 @@ export function HabitsTab() {
                           : 'border-slate-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-950/70'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-start gap-2">
                           <button
                             type="button"
                             role="checkbox"
@@ -360,21 +435,25 @@ export function HabitsTab() {
                             onClick={() =>
                               handleToggleDate(habit.id, todayLogicalDate)
                             }
-                            style={
-                              completedToday
-                                ? {
-                                    backgroundColor: habit.color,
-                                    borderColor: habit.color,
-                                  }
-                                : undefined
-                            }
-                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition ${
-                              completedToday
-                                ? 'text-white shadow-xs'
-                                : 'border-slate-300 bg-white text-transparent hover:border-sky-500 dark:border-slate-600 dark:bg-slate-900'
-                            }`}
+                            className="-my-1.5 -ml-1.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition hover:bg-sky-500/10"
                           >
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span
+                              style={
+                                completedToday
+                                  ? {
+                                      backgroundColor: habit.color,
+                                      borderColor: habit.color,
+                                    }
+                                  : undefined
+                              }
+                              className={`flex h-6 w-6 items-center justify-center rounded-lg border transition ${
+                                completedToday
+                                  ? 'text-white shadow-xs'
+                                  : 'border-slate-300 bg-white text-transparent dark:border-slate-600 dark:bg-slate-900'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            </span>
                           </button>
 
                           <div className="min-w-0">
@@ -453,42 +532,94 @@ export function HabitsTab() {
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-0.5">
+                        <div
+                          ref={
+                            openMenuHabitId === habit.id
+                              ? openMenuContainerRef
+                              : undefined
+                          }
+                          className="relative shrink-0"
+                        >
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingHabit(habit);
-                              setComposerOpen(true);
-                            }}
-                            aria-label={`Edit habit ${habit.name}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            onClick={() =>
+                              setOpenMenuHabitId((curr) =>
+                                curr === habit.id ? null : habit.id,
+                              )
+                            }
+                            aria-label={`More actions for ${habit.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={openMenuHabitId === habit.id}
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              toggleArchiveHabit(habit.id);
-                              setStatusBanner(`Archived "${habit.name}".`);
-                            }}
-                            aria-label={`Archive habit ${habit.name}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                          >
-                            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              deleteHabit(habit.id);
-                              setStatusBanner(`Deleted "${habit.name}".`);
-                            }}
-                            aria-label={`Delete habit ${habit.name}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+
+                          {openMenuHabitId === habit.id && (
+                            <div
+                              role="menu"
+                              aria-label={`Actions for ${habit.name}`}
+                              className="absolute right-0 z-30 mt-1 w-40 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuHabitId(null);
+                                  setConfirmDeleteHabitId(null);
+                                  setEditingHabit(habit);
+                                  setComposerOpen(true);
+                                }}
+                                aria-label={`Edit habit ${habit.name}`}
+                                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuHabitId(null);
+                                  setConfirmDeleteHabitId(null);
+                                  toggleArchiveHabit(habit.id);
+                                  setStatusBanner(`Archived "${habit.name}".`);
+                                }}
+                                aria-label={`Archive habit ${habit.name}`}
+                                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                                Archive
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuHabitId(null);
+                                  setConfirmDeleteHabitId(habit.id);
+                                }}
+                                aria-label={`Delete habit ${habit.name}`}
+                                className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                Delete
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
+
+                      {confirmDeleteHabitId === habit.id && (
+                        <HabitDeleteConfirmBar
+                          habitName={habit.name}
+                          onCancel={() => setConfirmDeleteHabitId(null)}
+                          onConfirm={() => {
+                            setConfirmDeleteHabitId(null);
+                            deleteHabit(habit.id);
+                            setStatusBanner(`Deleted "${habit.name}".`);
+                          }}
+                        />
+                      )}
                     </li>
                   );
                 })}
@@ -515,53 +646,65 @@ export function HabitsTab() {
                       return (
                         <li
                           key={habit.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/40"
+                          className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/40"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white opacity-70"
-                              style={{ backgroundColor: habit.color }}
-                            >
-                              <HabitIcon
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                            </span>
-                            <span className="truncate font-medium text-slate-600 dark:text-slate-300">
-                              {habit.name}
-                            </span>
-                            <span className="text-[10px] text-slate-400">
-                              Best {streak?.bestStreakDays ?? 0}d
-                            </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span
+                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white opacity-70"
+                                style={{ backgroundColor: habit.color }}
+                              >
+                                <HabitIcon
+                                  className="h-3 w-3"
+                                  aria-hidden="true"
+                                />
+                              </span>
+                              <span className="truncate font-medium text-slate-600 dark:text-slate-300">
+                                {habit.name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                Best {streak?.bestStreakDays ?? 0}d
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteHabitId(null);
+                                  toggleArchiveHabit(habit.id);
+                                  setStatusBanner(`Restored "${habit.name}".`);
+                                }}
+                                aria-label={`Restore habit ${habit.name}`}
+                                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                              >
+                                <ArchiveRestore
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Restore
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteHabitId(habit.id)}
+                                aria-label={`Delete habit ${habit.name}`}
+                                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                toggleArchiveHabit(habit.id);
-                                setStatusBanner(`Restored "${habit.name}".`);
-                              }}
-                              aria-label={`Restore habit ${habit.name}`}
-                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
-                            >
-                              <ArchiveRestore
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              Restore
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
+
+                          {confirmDeleteHabitId === habit.id && (
+                            <HabitDeleteConfirmBar
+                              habitName={habit.name}
+                              onCancel={() => setConfirmDeleteHabitId(null)}
+                              onConfirm={() => {
+                                setConfirmDeleteHabitId(null);
                                 deleteHabit(habit.id);
                                 setStatusBanner(`Deleted "${habit.name}".`);
                               }}
-                              aria-label={`Delete habit ${habit.name}`}
-                              className="rounded-lg p-1 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
+                            />
+                          )}
                         </li>
                       );
                     })}

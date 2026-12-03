@@ -260,9 +260,9 @@ Per the user's learning cadence, each sub-phase (`7A` through `7H`) requires a *
 - **Goal:** Replace cluttered `0/3` badges in narrow 7-column mobile cells with clean symbol/dot indicators, render an **"Upcoming This Week"** + selected-day schedule & tasks list directly underneath the calendar grid, and upgrade task checkboxes/buttons to `>= 44×44px` touch targets with confirmation on Multi-Day plan deletion.
 - **Files:** `[MODIFY]` `src/features/todo/CalendarView.tsx`, `src/features/todo/TodoTab.tsx`, `src/features/todo/__tests__/TodoTab.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`.
 
-#### Phase 7G: Habits `⋯` Safety Menu, Touch-Friendly Habit Grid & Bug Fixes
+#### Phase 7G (Complete): Habits `⋯` Safety Menu, Touch-Friendly Habit Grid & Bug Fixes
 - **Goal:** Prevent overlapping month labels in `ConsistencyHeatmap` (`habitStats.ts` spacing + `whitespace-nowrap`), lock the Day Inspector strictly to the clicked date (eliminating hover jumps), enlarge mobile habit grid squares (`20px+` auto-scrolled to latest week) + add Day Inspector date steppers, and move Habit Edit/Archive/Delete into a `44×44px` `⋯` menu with Delete confirmation.
-- **Files:** `[MODIFY]` `src/utils/habitStats.ts`, `src/features/habits/ConsistencyHeatmap.tsx`, `src/features/habits/HabitsTab.tsx`.
+- **Files:** `[MODIFY]` `src/utils/habitStats.ts`, `src/features/habits/ConsistencyHeatmap.tsx`, `src/features/habits/HabitsTab.tsx`, `src/utils/__tests__/habitStats.test.ts`, `src/features/habits/__tests__/HabitsTab.test.tsx`, `src/__tests__/crossPlatformLayout.test.tsx`.
 
 #### Phase 7H: Cross-Platform Matrix Tests, Full Audit & Shared Memory Sync
 - **Goal:** Update and add unit, worker/OAuth, feature, and 8-profile (`macOS`, `Windows`, `iOS`, `Android` × `Portrait`, `Landscape` × `Light`/`Dark`) tests, audit all UI copy against **`Symbol > Student Language > Developer Language`**, run full `tsc`, `vitest`, and `vite build`, and update `AGENT.md`, `PLAN.md`, and `PROGRESS.md`.

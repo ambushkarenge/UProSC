@@ -85,9 +85,21 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     expect(created.icon).toBe('brain');
     expect(created.color).toBe('#10b981');
 
-    // Edit habit
+    // 44x44px checkbox & ⋯ overflow menu (Phase 7G) -> Edit habit
+    const activeCheckbox = screen.getByRole('checkbox', {
+      name: 'Mark "Daily Anki" complete',
+    });
+    expect(activeCheckbox.className).toContain('min-h-[44px]');
+    expect(activeCheckbox.className).toContain('min-w-[44px]');
+
+    const menuTrigger = screen.getByRole('button', {
+      name: 'More actions for Daily Anki',
+    });
+    expect(menuTrigger.className).toContain('min-h-[44px]');
+    expect(menuTrigger.className).toContain('min-w-[44px]');
+    fireEvent.click(menuTrigger);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Edit habit Daily Anki' }),
+      screen.getByRole('menuitem', { name: 'Edit habit Daily Anki' }),
     );
     const editDialog = screen.getByRole('dialog', { name: 'Edit Habit' });
     fireEvent.change(within(editDialog).getByLabelText('Habit Name'), {
@@ -98,16 +110,19 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     );
     expect(useAppStore.getState().habits[0].name).toBe('Anki Recall');
 
-    // Archive habit -> moves out of active list & Habits returns to 0/0 (0%)
+    // Archive habit via ⋯ menu -> moves out of active list & Habits returns to 0/0 (0%)
     fireEvent.click(
-      screen.getByRole('button', { name: 'Archive habit Anki Recall' }),
+      screen.getByRole('button', { name: 'More actions for Anki Recall' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Archive habit Anki Recall' }),
     );
     expect(useAppStore.getState().habits[0].archived).toBe(true);
     expect(screen.getByTestId('habits-ring3-pill')).toHaveTextContent(
       'Habits: 0/0 (0%)',
     );
 
-    // Show archived -> Restore -> Delete
+    // Show archived -> Restore -> Delete via ⋯ menu with Cancel safety & Confirm
     fireEvent.click(screen.getByRole('button', { name: 'Show Archived (1)' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Restore habit Anki Recall' }),
@@ -115,12 +130,34 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
     expect(useAppStore.getState().habits[0].archived).toBe(false);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Delete habit Anki Recall' }),
+      screen.getByRole('button', { name: 'More actions for Anki Recall' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Delete habit Anki Recall' }),
+    );
+    const confirmBar = screen.getByRole('alertdialog', {
+      name: 'Confirm delete Anki Recall',
+    });
+    fireEvent.click(
+      within(confirmBar).getByRole('button', {
+        name: 'Cancel deleting Anki Recall',
+      }),
+    );
+    expect(useAppStore.getState().habits).toHaveLength(1);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Anki Recall' }),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Delete habit Anki Recall' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm delete Anki Recall' }),
     );
     expect(useAppStore.getState().habits).toHaveLength(0);
   });
 
-  it('preserves yesterday streak before today check-in and supports 5-step heatmap inspection & backfill', () => {
+  it('preserves yesterday streak before today check-in and supports click-locked 20px+ heatmap inspection with date steppers', () => {
     const store = useAppStore.getState();
     const h1 = store.addHabit({
       name: 'Meditation',
@@ -146,20 +183,29 @@ describe('HabitsTab — Phase 5 Daily Habits, Streaks & 5-Step Consistency Heatm
       '2d streak',
     );
     expect(screen.getByText('Keep streak alive')).toBeInTheDocument();
-    expect(screen.getByTestId('heatmap-day-2026-11-27')).toHaveAttribute(
-      'data-level',
-      '4',
-    );
-    expect(screen.getByTestId('heatmap-day-2026-11-28')).toHaveAttribute(
-      'data-level',
-      '2',
-    );
+    const cellNov27 = screen.getByTestId('heatmap-day-2026-11-27');
+    const cellNov28 = screen.getByTestId('heatmap-day-2026-11-28');
+    expect(cellNov27).toHaveAttribute('data-level', '4');
+    expect(cellNov27.className).toContain('h-5');
+    expect(cellNov27.className).toContain('w-5');
+    expect(cellNov28).toHaveAttribute('data-level', '2');
 
-    // Tap Nov 28 cell on heatmap and backfill H2 directly inside the inspector
-    fireEvent.click(screen.getByTestId('heatmap-day-2026-11-28'));
+    // Hovering Nov 27 does NOT jump the Day Inspector away from Today (Nov 29)
     const inspector = screen.getByTestId('heatmap-day-inspector');
+    expect(within(inspector).getByText(/Nov 29/)).toBeInTheDocument();
+    fireEvent.mouseEnter(cellNov27);
+    fireEvent.focus(cellNov27);
+    expect(within(inspector).getByText(/Nov 29/)).toBeInTheDocument();
+
+    // Tap Nov 28 cell locks inspector to Nov 28, and stepping Previous -> Nov 27 works cleanly
+    fireEvent.click(cellNov28);
     expect(within(inspector).getByText('Nov 28')).toBeInTheDocument();
     expect(within(inspector).getByText(/1\/2 · 50%/)).toBeInTheDocument();
+
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Previous day' }));
+    expect(within(inspector).getByText('Nov 27')).toBeInTheDocument();
+    fireEvent.click(within(inspector).getByRole('button', { name: 'Next day' }));
+    expect(within(inspector).getByText('Nov 28')).toBeInTheDocument();
 
     fireEvent.click(within(inspector).getByRole('button', { name: 'Coding Kata' }));
     expect(screen.getByTestId('heatmap-day-2026-11-28')).toHaveAttribute(

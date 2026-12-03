@@ -263,10 +263,20 @@ export function buildConsistencyHeatmap({
   const columns: HeatmapWeekColumn[] = [];
   const flatCells: HeatmapCell[] = [];
 
+  const MIN_MONTH_LABEL_COL_GAP = 2;
   let perfectDaysCount = 0;
   let activeDaysCount = 0;
   let totalChecksInRange = 0;
-  let lastLabeledMonth = '';
+  let lastLabeledWeekIdx = -MIN_MONTH_LABEL_COL_GAP;
+
+  const weekContainsMonthFirst = (start: LogicalDate): boolean => {
+    for (let d = 0; d < 7; d += 1) {
+      if (parseLogicalDate(addDaysToLogicalDate(start, d)).day === 1) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   for (let weekIdx = 0; weekIdx < safeWeeks; weekIdx += 1) {
     const weekStart = addDaysToLogicalDate(gridStart, weekIdx * 7);
@@ -281,14 +291,19 @@ export function buildConsistencyHeatmap({
       const parsed = parseLogicalDate(date);
       if (monthLabel === undefined) {
         if (weekIdx === 0 && weekday === 0) {
-          monthLabel = getShortMonthLabel(date);
-          lastLabeledMonth = monthLabel;
-        } else if (parsed.day === 1) {
-          const candidate = getShortMonthLabel(date);
-          if (candidate !== lastLabeledMonth) {
-            monthLabel = candidate;
-            lastLabeledMonth = candidate;
+          const nextWeekHasFirst =
+            safeWeeks > 1 &&
+            weekContainsMonthFirst(addDaysToLogicalDate(gridStart, 7));
+          if (!nextWeekHasFirst) {
+            monthLabel = getShortMonthLabel(date);
+            lastLabeledWeekIdx = weekIdx;
           }
+        } else if (
+          parsed.day === 1 &&
+          weekIdx - lastLabeledWeekIdx >= MIN_MONTH_LABEL_COL_GAP
+        ) {
+          monthLabel = getShortMonthLabel(date);
+          lastLabeledWeekIdx = weekIdx;
         }
       }
 

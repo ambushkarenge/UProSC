@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import type { Habit, LogicalDate } from '../../types/domain';
-import { formatLogicalDateShort } from '../../utils/date';
+import {
+  addDaysToLogicalDate,
+  formatLogicalDateShort,
+} from '../../utils/date';
 import {
   buildConsistencyHeatmap,
   type HeatmapCell,
@@ -34,7 +42,7 @@ interface ConsistencyHeatmapProps {
 
 /**
  * GitHub / HabitKit-style 5-step (`0%` to `100%`) consistency heatmap
- * anchored to the 5:00 AM logical study day with hover + touch day inspection.
+ * with touch-friendly 20px+ squares, click-locked day inspection, and date steppers.
  */
 export function ConsistencyHeatmap({
   habits,
@@ -45,7 +53,7 @@ export function ConsistencyHeatmap({
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [inspectedDate, setInspectedDate] =
     useState<LogicalDate>(todayLogicalDate);
-  const [hoveredDate, setHoveredDate] = useState<LogicalDate | null>(null);
+  const gridScrollRef = useRef<HTMLDivElement>(null);
 
   // Reset selected filter if that habit is deleted, and keep inspectedDate valid
   useEffect(() => {
@@ -56,8 +64,13 @@ export function ConsistencyHeatmap({
 
   useEffect(() => {
     setInspectedDate(todayLogicalDate);
-    setHoveredDate(null);
   }, [todayLogicalDate]);
+
+  useEffect(() => {
+    const container = gridScrollRef.current;
+    if (!container) return;
+    container.scrollLeft = container.scrollWidth;
+  }, [weeks, selectedHabitId, todayLogicalDate]);
 
   const selectedHabit = useMemo(
     () =>
@@ -86,11 +99,17 @@ export function ConsistencyHeatmap({
     return map;
   }, [heatmap.cells]);
 
-  const activeInspectionDate = hoveredDate ?? inspectedDate;
   const inspectedCell =
-    cellByDate.get(activeInspectionDate) ??
+    cellByDate.get(inspectedDate) ??
     cellByDate.get(todayLogicalDate) ??
     null;
+
+  const canStepPrev =
+    Boolean(inspectedCell) &&
+    addDaysToLogicalDate(inspectedCell!.date, -1) >= heatmap.startDate;
+  const canStepNext =
+    Boolean(inspectedCell) &&
+    addDaysToLogicalDate(inspectedCell!.date, 1) <= todayLogicalDate;
 
   const inspectableHabits = useMemo(() => {
     if (selectedHabit) {
@@ -195,18 +214,19 @@ export function ConsistencyHeatmap({
         </div>
       )}
 
-      {/* 7-Row × N-Week Grid */}
+      {/* 7-Row × N-Week Grid (20px+ squares auto-scrolled to latest week) */}
       <div
+        ref={gridScrollRef}
+        data-testid="heatmap-scroll-container"
         className="mt-4 overflow-x-auto pb-1"
-        onMouseLeave={() => setHoveredDate(null)}
       >
         <div className="inline-block min-w-full">
           {/* Month Labels */}
-          <div className="mb-1 flex items-center gap-1 pl-6">
+          <div className="mb-1.5 flex items-center gap-1 pl-6">
             {heatmap.columns.map((col) => (
               <div
                 key={`month-${col.weekStart}`}
-                className="w-3.5 shrink-0 text-[10px] font-medium text-slate-400 sm:w-4 dark:text-slate-500"
+                className="w-5 shrink-0 overflow-visible whitespace-nowrap text-[10px] font-medium leading-none text-slate-400 dark:text-slate-500"
               >
                 {col.monthLabel ?? ''}
               </div>
@@ -219,19 +239,13 @@ export function ConsistencyHeatmap({
               aria-hidden="true"
               className="grid w-4.5 shrink-0 grid-rows-7 gap-1 text-[10px] font-medium text-slate-400 dark:text-slate-500"
             >
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4" />
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4">
-                M
-              </span>
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4" />
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4">
-                W
-              </span>
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4" />
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4">
-                F
-              </span>
-              <span className="h-3.5 leading-[0.875rem] sm:h-4 sm:leading-4" />
+              <span className="h-5 leading-5" />
+              <span className="h-5 leading-5">M</span>
+              <span className="h-5 leading-5" />
+              <span className="h-5 leading-5">W</span>
+              <span className="h-5 leading-5" />
+              <span className="h-5 leading-5">F</span>
+              <span className="h-5 leading-5" />
             </div>
 
             {/* Week Columns */}
@@ -251,12 +265,12 @@ export function ConsistencyHeatmap({
                         <span
                           key={cell.date}
                           aria-hidden="true"
-                          className="h-3.5 w-3.5 rounded-[4px] bg-transparent sm:h-4 sm:w-4"
+                          className="h-5 w-5 rounded-[5px] bg-transparent"
                         />
                       );
                     }
 
-                    const isInspected = activeInspectionDate === cell.date;
+                    const isInspected = inspectedDate === cell.date;
                     const customColor =
                       selectedHabit && cell.level > 0
                         ? selectedHabit.color
@@ -271,16 +285,14 @@ export function ConsistencyHeatmap({
                         data-level={cell.level}
                         title={label}
                         aria-label={label}
-                        aria-pressed={inspectedDate === cell.date}
-                        onMouseEnter={() => setHoveredDate(cell.date)}
-                        onFocus={() => setHoveredDate(cell.date)}
+                        aria-pressed={isInspected}
                         onClick={() => setInspectedDate(cell.date)}
                         style={
                           customColor
                             ? { backgroundColor: customColor }
                             : undefined
                         }
-                        className={`h-3.5 w-3.5 rounded-[4px] transition sm:h-4 sm:w-4 ${
+                        className={`h-5 w-5 rounded-[5px] transition ${
                           customColor ? '' : LEVEL_CLASSES[cell.level]
                         } ${
                           isInspected
@@ -322,14 +334,14 @@ export function ConsistencyHeatmap({
         </div>
       </div>
 
-      {/* Interactive Tooltip / Touch Day Inspector */}
+      {/* Click-Locked Day Inspector with Date Steppers */}
       {inspectedCell && (
         <div
           data-testid="heatmap-day-inspector"
           className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold text-slate-900 dark:text-white">
                 {formatLogicalDateShort(inspectedCell.date)}
                 {inspectedCell.isToday ? ' (Today)' : ''}
@@ -340,18 +352,39 @@ export function ConsistencyHeatmap({
               </span>
             </div>
 
-            {inspectedDate !== todayLogicalDate && (
+            <div className="flex items-center gap-1">
+              {inspectedDate !== todayLogicalDate && (
+                <button
+                  type="button"
+                  onClick={() => setInspectedDate(todayLogicalDate)}
+                  className="mr-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-sky-600 hover:bg-sky-500/10 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300"
+                >
+                  Back to Today
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  setInspectedDate(todayLogicalDate);
-                  setHoveredDate(null);
-                }}
-                className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300"
+                disabled={!canStepPrev}
+                onClick={() =>
+                  setInspectedDate(addDaysToLogicalDate(inspectedCell.date, -1))
+                }
+                aria-label="Previous day"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                Back to Today
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
+              <button
+                type="button"
+                disabled={!canStepNext}
+                onClick={() =>
+                  setInspectedDate(addDaysToLogicalDate(inspectedCell.date, 1))
+                }
+                aria-label="Next day"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {inspectableHabits.length === 0 ? (
